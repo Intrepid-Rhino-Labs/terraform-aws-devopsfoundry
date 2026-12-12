@@ -1,6 +1,6 @@
 # watchtower-agent
 
-Installs the [Watchtower](https://github.com/theJuddson/DevOpsWatchtower) agent on hosts you build, to report to a
+Installs the [Watchtower](https://github.com/theJuddson/Watchtower) agent on hosts you build, to report to a
 collector from the `watchtower` module. It creates nothing: it gives you a user data script and the IAM policy that
 script needs.
 

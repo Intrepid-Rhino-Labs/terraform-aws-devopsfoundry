@@ -3,13 +3,23 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
-## v1.30.0
+## v1.31.0
 
 - New `cost-read` module: read-only access to an account's costs, as an IAM policy document for the role of an app
   that shows spend. It allows `ce:GetCostAndUsage`, and `ce:GetCostForecast` and `ce:GetDimensionValues` only when
   asked (`forecast`, `dimension_values`). It creates nothing: give `policy_json` to the role, for example
   `ec2-host`'s `inline_policy_jsons`. Nothing it allows can change a budget, a tag, a commitment or a bill. No other
   module changes, so upgrading plans no change.
+
+## v1.30.0
+
+- `watchtower`: sign-in through an OpenID Connect provider. `oidc_issuer`, `oidc_client_id` and
+  `oidc_client_secret_arn` (with `oidc_name` and `oidc_client_secret_json_key`) pass the collector its
+  `--oidc-issuer`, `--oidc-client-id` and `--oidc-name` flags, let the host read that one secret, and have the host
+  write the client secret at boot to a root-only file the collector's service loads as
+  `WATCHTOWER_OIDC_CLIENT_SECRET`. The value never enters user data, Terraform state or a log. Set all three or none,
+  and not with `rules_in_user_data`. Needs Watchtower v0.32.0 or later. Turning it on or off replaces the instance
+  once; without it nothing changes: upgrading plans no change.
 
 ## v1.29.0
 
@@ -160,7 +170,7 @@ the earlier versions below were private and their tags are not in this repositor
 
 ## v1.19.0
 
-- `watchtower`: a [Watchtower](https://github.com/theJuddson/DevOpsWatchtower) collector, the self-hosted
+- `watchtower`: a [Watchtower](https://github.com/theJuddson/Watchtower) collector, the self-hosted
   monitoring server for hosts, containers, Fargate tasks and app pushes. One `ec2-host` (`t4g.micro`, about $12 a
   month) with 443 open and nothing else, an Elastic IP and an optional A record, and a 40 GiB data volume at
   `/var/lib/watchtower` that survives the instance and is snapshotted daily. The user data fetches the release

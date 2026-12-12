@@ -26,8 +26,8 @@ or straight from git, over HTTPS or SSH, pinned to a release tag (the newest is 
 [Releases page](https://github.com/theJuddson/terraform-aws-devopsfoundry/releases)):
 
 ```hcl
-source = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.30.0"
-source = "git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.30.0"
+source = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.0"
+source = "git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.0"
 ```
 
 Each module's README lists its inputs and outputs, and the building blocks have a runnable example under
@@ -42,7 +42,7 @@ Each module's README lists its inputs and outputs, and the building blocks have 
 | [task-runner](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/task-runner) | Fargate and Fargate Spot cluster for one-off `RunTask` jobs, with roles, logs and a controller policy |
 | [ecr-repository](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/ecr-repository) | ECR repository with scan on push and a lifecycle policy |
 | [ec2-host](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/ec2-host) | SSM-only EC2 instance with a data volume that survives replacement, and scheduled snapshots |
-| [watchtower](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/watchtower) | A [Watchtower](https://github.com/theJuddson/DevOpsWatchtower) monitoring collector: 443 only, its own Let's Encrypt certificate, SES mail through its role, data that survives replacement |
+| [watchtower](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/watchtower) | A [Watchtower](https://github.com/theJuddson/Watchtower) monitoring collector: 443 only, its own Let's Encrypt certificate, SES mail through its role, data that survives replacement |
 | [watchtower-agent](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/watchtower-agent) | User data and IAM policy that install and enroll the Watchtower agent on your hosts (Amazon Linux or Ubuntu) |
 | [budget-alarm](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/budget-alarm) | Monthly AWS Budgets alarm to email or SNS |
 | [cost-read](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/cost-read) | Read-only IAM policy for an app that shows the account's costs (Cost Explorer) |
@@ -141,7 +141,7 @@ reset the domain to Namecheap's default DNS.
 
    ```hcl
    module "namecheap_gateway" {
-     source     = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.30.0"
+     source     = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.31.0"
      subnet_ids = ["subnet-private-a", "subnet-private-b"] # routed through the NAT
      client_ip  = "203.0.113.10"                           # the NAT's Elastic IP
      api_user   = "your_namecheap_username"
@@ -161,7 +161,7 @@ to Namecheap's default DNS. The function costs nothing at rest; the NAT is whate
 
 ```bash
 bin/preflight                                   # check toolchain + AWS + Namecheap + IP whitelist
-bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.30.0 --build-dir dist
+bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.31.0 --build-dir dist
                                                 # scaffold + two-phase provision
 bin/deploy --config ../MySite/.devopsfoundry    # build (optional) + sync + invalidate
 bin/destroy-site --config ../MySite/.devopsfoundry   # tear down; reverts NS to default
@@ -208,9 +208,9 @@ no Namecheap settings (`bin/preflight --existing-zone` skips those checks).
 
 ```bash
 bin/new-site example.com --existing-zone example.com \
-  --config ../MySite/.devopsfoundry --module-ref v1.30.0 --build-dir dist        # apex and www
+  --config ../MySite/.devopsfoundry --module-ref v1.31.0 --build-dir dist        # apex and www
 bin/new-site blog.example.com --existing-zone example.com \
-  --config ../Blog/.devopsfoundry --module-ref v1.30.0 --build-dir dist          # a subdomain, no www
+  --config ../Blog/.devopsfoundry --module-ref v1.31.0 --build-dir dist          # a subdomain, no www
 bin/new-site example.com --existing-zone --config ../MySite/.devopsfoundry ...   # list the zones that fit; choose one
 ```
 
@@ -357,7 +357,7 @@ serving and `--enable-email` are refused in this mode, and `destroy-app` removes
 
 ```bash
 bin/new-app example.com --subdomain app --existing-zone example.com \
-  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.30.0
+  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.31.0
 ```
 
 #### App-owned state
@@ -391,7 +391,7 @@ An image built with uncommitted changes to tracked files is tagged
 
 #### Deployment windows (Watchtower)
 
-With a [Watchtower](https://github.com/theJuddson/DevOpsWatchtower) collector (the `watchtower` module),
+With a [Watchtower](https://github.com/theJuddson/Watchtower) collector (the `watchtower` module),
 `deploy-app`, `deploy` and `rotate-secret` open a deployment window around each run, so Watchtower holds the
 target's alerts while it changes and learns how long its deploys take. It is optional: without `WATCHTOWER_URL`
 nothing changes and no request is made. Set it in the checkout's `.env`, or per app or site in `app.env` /

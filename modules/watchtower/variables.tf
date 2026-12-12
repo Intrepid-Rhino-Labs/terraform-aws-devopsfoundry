@@ -177,3 +177,58 @@ variable "tags" {
   type        = map(string)
   default     = {}
 }
+
+variable "oidc_issuer" {
+  description = "Offer sign-in through this OpenID Connect provider (its issuer URL, such as `https://id.example.com`) to people who link their Watchtower account to it. Set it with `oidc_client_id` and `oidc_client_secret_arn`, or leave all three null. The provider must allow `https://<hostname>/auth/sso/callback` as a redirect URI. Needs a Watchtower release with `--oidc-issuer` (v0.32.0 or later). Not with `rules_in_user_data`."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_issuer == null || can(regex("^https://[A-Za-z0-9.-]+(:[0-9]+)?(/[A-Za-z0-9._~/-]*)?$", var.oidc_issuer))
+    error_message = "oidc_issuer must be an https:// URL with letters, digits and ._~/- in its path."
+  }
+}
+
+variable "oidc_client_id" {
+  description = "The client id the provider gave the collector, with `oidc_issuer`. Not a secret: it goes on the collector's command line."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_client_id == null || can(regex("^[A-Za-z0-9._:@+-]+$", var.oidc_client_id))
+    error_message = "oidc_client_id may hold letters, digits and ._:@+- only."
+  }
+}
+
+variable "oidc_name" {
+  description = "The provider's name on the sign-in page, one word such as `ExampleID` (the collector's flags are split on spaces). Null shows the issuer's host."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_name == null || can(regex("^[A-Za-z0-9][A-Za-z0-9._-]{0,39}$", var.oidc_name))
+    error_message = "oidc_name must be 1 to 40 letters, digits and ._- starting with a letter or digit, with no spaces."
+  }
+}
+
+variable "oidc_client_secret_arn" {
+  description = "Secrets Manager secret holding the client secret, with `oidc_issuer`. Its full ARN, or the ARN without the six-character suffix Secrets Manager adds. The host reads it at boot into a root-only file the collector's service loads as `WATCHTOWER_OIDC_CLIENT_SECRET`; the value never enters user data, Terraform state or a log. A new value reaches the collector when the instance is replaced or the host's `watchtower-oidc-secret` is run again and the collector restarted."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_client_secret_arn == null || can(regex("^arn:[a-z-]+:secretsmanager:[a-z0-9-]+:[0-9]{12}:secret:[A-Za-z0-9/_+=.@-]+$", var.oidc_client_secret_arn))
+    error_message = "oidc_client_secret_arn must be a Secrets Manager secret ARN."
+  }
+}
+
+variable "oidc_client_secret_json_key" {
+  description = "When the secret is a JSON object, the key that holds the client secret, such as `client_secret`. Null reads the whole secret string as the client secret."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.oidc_client_secret_json_key == null || can(regex("^[A-Za-z0-9_.-]+$", var.oidc_client_secret_json_key))
+    error_message = "oidc_client_secret_json_key may hold letters, digits and _.- only."
+  }
+}

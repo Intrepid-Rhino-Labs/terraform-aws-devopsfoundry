@@ -12,6 +12,8 @@ locals {
   ses_region = coalesce(var.ses_region, local.region)
   # s3://bucket/key -> the one object the host may read.
   release_s3 = startswith(var.release_url, "s3://") ? regex("^s3://([^/]+)/(.+)$", var.release_url) : null
+  # All three or none; the precondition on the host policy refuses a partial set.
+  oidc = var.oidc_issuer != null && var.oidc_client_id != null && var.oidc_client_secret_arn != null
 
   flags = join(" ", compact([
     "--origin ${local.url}",
@@ -22,6 +24,8 @@ locals {
     "--retention ${var.retention_hours}h",
     var.mail_from != null ? "--ses-region ${local.ses_region} --smtp-from ${var.mail_from}" : "",
     var.rules_yaml != "" ? "--rules /etc/watchtower/rules.yaml" : "",
+    local.oidc ? "--oidc-issuer ${var.oidc_issuer} --oidc-client-id ${var.oidc_client_id}" : "",
+    local.oidc && var.oidc_name != null ? "--oidc-name ${var.oidc_name}" : "",
     join(" ", var.extra_flags),
   ]))
 
@@ -52,6 +56,8 @@ locals {
     health_check  = local.health_check
     hostname      = var.hostname
     curl_insecure = var.acme_directory != ""
+    oidc_secret   = local.oidc ? var.oidc_client_secret_arn : ""
+    oidc_json_key = var.oidc_client_secret_json_key == null ? "" : var.oidc_client_secret_json_key
     collector_uid = 61001
     agent_uid     = 61002
   })
@@ -74,6 +80,15 @@ resource "aws_ssm_parameter" "rules" {
 }
 
 data "aws_iam_policy_document" "host" {
+  dynamic "statement" {
+    for_each = local.oidc ? [1] : []
+    content {
+      sid     = "ReadTheOidcClientSecret"
+      actions = ["secretsmanager:GetSecretValue"]
+      # The ARN as given, and with the suffix Secrets Manager adds, for an ARN given without it.
+      resources = [var.oidc_client_secret_arn, "${var.oidc_client_secret_arn}-??????"]
+    }
+  }
   dynamic "statement" {
     for_each = local.health_check || local.rules_alarm ? [1] : []
     content {
@@ -111,6 +126,17 @@ data "aws_iam_policy_document" "host" {
       }
     }
   }
+
+  lifecycle {
+    precondition {
+      condition     = (var.oidc_issuer == null) == (var.oidc_client_id == null) && (var.oidc_issuer == null) == (var.oidc_client_secret_arn == null)
+      error_message = "Set oidc_issuer, oidc_client_id and oidc_client_secret_arn together, or none of them."
+    }
+    precondition {
+      condition     = !(local.oidc && var.rules_in_user_data)
+      error_message = "OpenID Connect sign-in needs the current user data; it can't be used with rules_in_user_data."
+    }
+  }
 }
 
 module "host" {
@@ -128,7 +154,7 @@ module "host" {
   # A new release or settings replace the instance; the data volume is kept.
   # Rules don't (see aws_ssm_parameter.rules), unless rules_in_user_data.
   user_data_replace_on_change = true
-  inline_policy_jsons = (local.release_s3 == null && var.mail_from == null && !local.health_check && !local.rules_alarm ? {} :
+  inline_policy_jsons = (local.release_s3 == null && var.mail_from == null && !local.health_check && !local.rules_alarm && !local.oidc ? {} :
   { "${var.name}-watchtower" = data.aws_iam_policy_document.host.json })
   tags = var.tags
 }

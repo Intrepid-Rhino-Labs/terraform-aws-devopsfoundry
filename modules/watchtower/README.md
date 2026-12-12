@@ -110,6 +110,20 @@ Sign-in is invite-only, with passkeys or email links. Open a shell with the `ssm
 the `first_admin_command` output with your address. It prints a one-time link; invite everyone else from the
 dashboard.
 
+## Sign-in through an OpenID Connect provider
+
+With `oidc_issuer`, `oidc_client_id` and `oidc_client_secret_arn`, people who link their Watchtower account to that
+provider can sign in there instead, and a browser that linked before is signed in without another step. Register
+the collector with the provider first, with `https://<hostname>/auth/sso/callback` as its redirect URI, and keep the
+client secret in Secrets Manager: the whole secret string, or a key of a JSON secret named by
+`oidc_client_secret_json_key`. The host may read only that secret. At boot it writes the value to
+`/etc/watchtower/oidc.env`, readable by root alone, which the collector's service loads as
+`WATCHTOWER_OIDC_CLIENT_SECRET`; the value never enters user data, Terraform state or a log. After a new client
+secret, run `sudo /usr/local/sbin/watchtower-oidc-secret && sudo systemctl restart watchtower` on the host, or
+replace the instance. By default the collector refuses a sign-in whose ID token shows no second factor; pass
+`--oidc-require-mfa=false` or `--oidc-mfa-acr=...` in `extra_flags` to change that. Needs Watchtower v0.32.0 or later.
+Turning it on or off replaces the instance once (the data volume is kept); without it nothing changes.
+
 ## Deploy tokens
 
 `bin/deploy-app`, `bin/deploy` and `bin/rotate-secret` open a deployment window on the collector when
@@ -182,6 +196,11 @@ Browsers won't trust the staging certificate.
 | instance\_type | Instance type. The default is Graviton, so `release_url` must be the arm64 tarball. | `string` | `"t4g.micro"` | no |
 | kms\_key\_arn | Customer managed key for the volumes. Null uses the account's default EBS key. | `string` | `null` | no |
 | mail\_from | From address for sign-in links, invites and alarm email, sent through SES with the instance role. Null sends no email: invites are then printed links only. | `string` | `null` | no |
+| oidc\_client\_id | The client id the provider gave the collector, with `oidc_issuer`. Not a secret: it goes on the collector's command line. | `string` | `null` | no |
+| oidc\_client\_secret\_arn | Secrets Manager secret holding the client secret, with `oidc_issuer`. Its full ARN, or the ARN without the six-character suffix Secrets Manager adds. The host reads it at boot into a root-only file the collector's service loads as `WATCHTOWER_OIDC_CLIENT_SECRET`; the value never enters user data, Terraform state or a log. A new value reaches the collector when the instance is replaced or the host's `watchtower-oidc-secret` is run again and the collector restarted. | `string` | `null` | no |
+| oidc\_client\_secret\_json\_key | When the secret is a JSON object, the key that holds the client secret, such as `client_secret`. Null reads the whole secret string as the client secret. | `string` | `null` | no |
+| oidc\_issuer | Offer sign-in through this OpenID Connect provider (its issuer URL, such as `https://id.example.com`) to people who link their Watchtower account to it. Set it with `oidc_client_id` and `oidc_client_secret_arn`, or leave all three null. The provider must allow `https://<hostname>/auth/sso/callback` as a redirect URI. Needs a Watchtower release with `--oidc-issuer` (v0.32.0 or later). Not with `rules_in_user_data`. | `string` | `null` | no |
+| oidc\_name | The provider's name on the sign-in page, one word such as `ExampleID` (the collector's flags are split on spaces). Null shows the issuer's host. | `string` | `null` | no |
 | retention\_hours | How long raw 1 s samples are kept. The minute (90 days) and hour (2 years) tiers are fixed. | `number` | `72` | no |
 | rules\_alarm\_actions | SNS topic ARNs to notify when, for 10 minutes, the host hasn't reported that the rules in the SSM parameter are in place, and when it does again: it refused them (needs `check_rules`), couldn't read them, or isn't reporting. Non-empty turns on a per-minute metric from the host and a CloudWatch alarm on it (both billed). With rules set, turning it on or off changes user data, so it replaces the instance once. Ignored without `rules_yaml` or with `rules_in_user_data`. | `list(string)` | `[]` | no |
 | rules\_in\_user\_data | Puts the rules in user data as before v1.25.0, so every rules change replaces the instance, and leaves the users' ids to chance. Only for an upgrade that must plan no change; the one replacement the default makes moves to the fixed ids. | `bool` | `false` | no |

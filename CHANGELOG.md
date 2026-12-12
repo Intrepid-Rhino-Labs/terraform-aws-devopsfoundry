@@ -3,6 +3,16 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.30.0
+
+- `watchtower`: sign-in through an OpenID Connect provider. `oidc_issuer`, `oidc_client_id` and
+  `oidc_client_secret_arn` (with `oidc_name` and `oidc_client_secret_json_key`) pass the collector its
+  `--oidc-issuer`, `--oidc-client-id` and `--oidc-name` flags, let the host read that one secret, and have the host
+  write the client secret at boot to a root-only file the collector's service loads as
+  `WATCHTOWER_OIDC_CLIENT_SECRET`. The value never enters user data, Terraform state or a log. Set all three or none,
+  and not with `rules_in_user_data`. Needs Watchtower v0.32.0 or later. Turning it on or off replaces the instance
+  once; without it nothing changes: upgrading plans no change.
+
 ## v1.29.0
 
 - `watchtower`: `rules_alarm_actions` (SNS topic ARNs, off by default) tells you when the host isn't running the rules

@@ -6,11 +6,11 @@ Read-only access to an account's costs: an IAM policy document allowing `ce:GetC
 
 ```hcl
 module "cost_read" {
-  source = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry.git//modules/cost-read?ref=v1.30.0"
+  source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/cost-read?ref=v1.30.0"
 }
 
 module "host" {
-  source             = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry.git//modules/ec2-host?ref=v1.30.0"
+  source             = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/ec2-host?ref=v1.30.0"
   # ...
   inline_policy_jsons = { costs = module.cost_read.policy_json }
 }

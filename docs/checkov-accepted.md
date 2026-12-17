@@ -11,7 +11,7 @@ checks (`CKV2_*`) here, so it reports fewer findings than CI.
 These findings were in the existing modules before the checks were added. Fixing any of them would change what
 existing stacks build, which a minor release must not do, so they are recorded in `.checkov.baseline` instead. Each
 is a candidate for an opt-in variable in a later release. v1.3.0 and v1.4.0 added the ones named below; the rest are tracked as
-[GitHub issues](https://github.com/theJuddson/terraform-aws-devopsfoundry/issues?q=is%3Aissue+label%3Aenhancement).
+[GitHub issues](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/issues?q=is%3Aissue+label%3Aenhancement).
 The defaults still match v1.1.0, so checkov keeps reporting these for the default settings.
 
 | Module | Check | Finding | Why it stays for now |

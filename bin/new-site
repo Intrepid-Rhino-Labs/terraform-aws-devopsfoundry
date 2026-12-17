@@ -68,7 +68,7 @@ if [[ -n "$CONFIG" ]]; then
   [[ -n "$MODULE_REF" || -n "$MODULE_PATH" ]] || die "--config needs --module-ref vX.Y.Z (or --module-path DIR)"
   mkdir -p "$CONFIG"; SITE_DIR="$(cd "$CONFIG" && pwd)"
   if [[ -n "$MODULE_REF" ]]; then
-    MODULES="git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules"; MODULE_QUERY="?ref=$MODULE_REF"
+    MODULES="git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules"; MODULE_QUERY="?ref=$MODULE_REF"
   else
     MODULES="${MODULE_PATH%/}/modules"; MODULE_QUERY=""
   fi

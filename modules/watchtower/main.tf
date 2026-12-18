@@ -1,4 +1,4 @@
-# A Watchtower collector (https://github.com/Intrepid-Rhino-Labs/Watchtower): one
+# A Watchtower collector (https://github.com/Intrepid-Rhino-Labs/DevOpsWatchtower): one
 # Graviton host from ec2-host, reached on 443 only, with a fixed public address,
 # its data on a volume that outlives the instance and is snapshotted daily, and a
 # certificate it gets from Let's Encrypt itself. The host's agent watches the

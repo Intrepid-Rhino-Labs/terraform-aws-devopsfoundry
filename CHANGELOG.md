@@ -3,6 +3,12 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.32.1
+
+- Watchtower is open source as DevOpsWatchtower: links now point at
+  `github.com/Intrepid-Rhino-Labs/DevOpsWatchtower`. The `watchtower` and `watchtower-agent` modules, their inputs
+  and the binaries they install keep their names, so upgrading plans no change.
+
 ## v1.32.0
 
 - `watchtower`: the collector's own name and art. `brand_url` (`https://` or `s3://`) and `brand_sha256` name a

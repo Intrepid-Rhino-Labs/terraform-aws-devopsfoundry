@@ -124,6 +124,38 @@ replace the instance. By default the collector refuses a sign-in whose ID token 
 `--oidc-require-mfa=false` or `--oidc-mfa-acr=...` in `extra_flags` to change that. Needs Watchtower v0.32.0 or later.
 Turning it on or off replaces the instance once (the data volume is kept); without it nothing changes.
 
+## Your own name and logo
+
+`brand_url` and `brand_sha256` give the collector its own name and art: a `.zip` of a DevOpsWatchtower brand
+directory, with `brand.json`, `logo-light.svg`, `logo-dark.svg`, `icon.svg`, `apple-touch-icon.png`,
+`icon-192.png`, `icon-512.png` and `icon-maskable-512.png` at its top level (any may be left out; see
+DevOpsWatchtower's `docs/self-hosting.md`). The host checks the zip's SHA-256, unpacks it to
+`/etc/watchtower/brand` and starts the collector with `--brand /etc/watchtower/brand`. An `s3://` URL gives the host
+read access to that one object. To keep the zip beside the configuration:
+
+```hcl
+data "archive_file" "brand" {
+  type        = "zip"
+  source_dir  = "${path.module}/watchtower-brand"
+  output_path = "${path.module}/.terraform/watchtower-brand.zip"
+}
+
+resource "aws_s3_object" "brand" {
+  bucket = module.releases.bucket_id
+  key    = "watchtower/brand-${data.archive_file.brand.output_sha256}.zip"
+  source = data.archive_file.brand.output_path
+}
+
+module "watchtower" {
+  # ...
+  brand_url    = "s3://${aws_s3_object.brand.bucket}/${aws_s3_object.brand.key}"
+  brand_sha256 = data.archive_file.brand.output_sha256
+}
+```
+
+Needs DevOpsWatchtower v0.34.0 or later for the icon files. Setting it, or a new zip, replaces the instance once
+(the data volume is kept); without it nothing changes.
+
 ## Deploy tokens
 
 `bin/deploy-app`, `bin/deploy` and `bin/rotate-secret` open a deployment window on the collector when
@@ -188,6 +220,8 @@ Browsers won't trust the staging certificate.
 | acme\_email | Contact address given to Let's Encrypt (optional). | `string` | `""` | no |
 | aliases | Other names the collector answers on, such as its old name while it moves to a new `hostname`. Each gets a certificate and, with `zone_id`, an A record; agents and API clients keep working there, and a browser opening a page there is sent to `hostname`. Needs a Watchtower release with `--acme-alias`. To move to a new name without the old record ever being deleted: set the new `hostname` and put the old name here in one change, and before applying it run `terraform state mv` from `aws_route53_record.this[0]` to `aws_route53_record.alias["<old name>"]` (under the module's address). A `moved` block can't do this, since `this[0]` stays declared for the new name. | `list(string)` | `[]` | no |
 | ami\_ssm\_parameter | Public SSM parameter holding the AMI. Amazon Linux 2023 is what the user data is written for. | `string` | `"/aws/service/ami-amazon-linux-latest/al2023-ami-kernel-default-arm64"` | no |
+| brand\_sha256 | SHA-256 of the zip at `brand_url`. The host refuses any other file. Set with `brand_url`. | `string` | `null` | no |
+| brand\_url | Optional: a `.zip` of the collector's own name and art (DevOpsWatchtower's brand directory: `brand.json`, `logo-light.svg`, `logo-dark.svg`, `icon.svg` and the icon PNGs, at the zip's top level), as `https://...` or `s3://bucket/key`. The host unpacks it to `/etc/watchtower/brand` and starts the collector with `--brand`. An `s3://` URL gives the host read access to that one object. Needs DevOpsWatchtower v0.34.0 or later for the icon files; older collectors read only `brand.json`, `logo`, `mark` and `favicon`. A new zip replaces the instance; the data volume is kept. | `string` | `null` | no |
 | check\_rules | Has the host check changed rules with the collector (`watchtower --check-rules`, releases after v0.28.0) before installing them and restarting it. Refused rules are not installed: the collector keeps running on the current ones, and `watchtower-rules.service` fails every minute until the rules are fixed. The apply still succeeds, so check the host after a rules change. An older release installs rules unchecked. With rules set, turning this on or off changes user data, so it replaces the instance once. Ignored with `rules_in_user_data`. | `bool` | `false` | no |
 | data\_volume\_size\_gib | Data volume for the TSDB, its rollups and the auth database. It outlives the instance. | `number` | `40` | no |
 | extra\_flags | More collector flags, each one word such as "--orgs" or "--org-max-sources=100". They go on the collector's command line as given. | `list(string)` | `[]` | no |

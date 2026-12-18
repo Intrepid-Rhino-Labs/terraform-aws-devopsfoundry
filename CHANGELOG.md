@@ -3,6 +3,14 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.32.0
+
+- `watchtower`: the collector's own name and art. `brand_url` (`https://` or `s3://`) and `brand_sha256` name a
+  `.zip` of a DevOpsWatchtower brand directory; the host checks it, unpacks it to `/etc/watchtower/brand` and starts
+  the collector with `--brand`. An `s3://` URL gives the host read access to that one object. Set both or neither,
+  and not with `rules_in_user_data`. Needs DevOpsWatchtower v0.34.0 or later for the icon files. Setting it replaces
+  the instance once (the data volume is kept); without it the user data is unchanged, so upgrading plans no change.
+
 ## v1.31.1
 
 - The repository moved to the Intrepid-Rhino-Labs organization: it is now

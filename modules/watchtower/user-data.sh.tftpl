@@ -77,6 +77,20 @@ echo "${release_sha256}  $work/release.tar.gz" | sha256sum -c -
 tar -xzf "$work/release.tar.gz" -C "$work"
 
 install -d -m 0755 /etc/watchtower
+%{ if brand_url != "" ~}
+# The collector's own name and art (--brand): checked, then unpacked fresh, so a
+# file left out of the zip is gone. Read-only to the collector.
+%{ if startswith(brand_url, "s3://") ~}
+aws s3 cp --only-show-errors "${brand_url}" "$work/brand.zip"
+%{ else ~}
+curl -fsSL --retry 5 -o "$work/brand.zip" "${brand_url}"
+%{ endif ~}
+echo "${brand_sha256}  $work/brand.zip" | sha256sum -c -
+rm -rf /etc/watchtower/brand
+install -d -m 0755 /etc/watchtower/brand
+python3 -m zipfile -e "$work/brand.zip" /etc/watchtower/brand
+find /etc/watchtower/brand -type d -exec chmod 0755 {} + -o -type f -exec chmod 0644 {} +
+%{ endif ~}
 %{ if rules_parameter != "" ~}
 # The rules: fetched now, before the collector first starts, then every minute.
 # A change is written and the collector restarted; an unchanged one does nothing.

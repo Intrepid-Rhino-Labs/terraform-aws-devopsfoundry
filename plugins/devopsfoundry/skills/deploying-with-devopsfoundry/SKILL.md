@@ -71,8 +71,9 @@ said yes in this conversation. Reading is always fine: `bin/preflight`, `bin/ema
    from where it already is. It prints the ARN line for `app.tfvars` `secrets`. Never type, echo or log a value. See
    [references/secrets.md](references/secrets.md).
 4. **Configure.** Edit `.devopsfoundry/app.tfvars` (container_port, health_check_path, cpu, memory, desired_count,
-   env, secrets) and `.devopsfoundry/app.env` (DOCKERFILE, DOCKER_CONTEXT, VERIFY_SCRIPT). Commit
-   `.devopsfoundry/`, but not `.terraform/` or plan files.
+   env, secrets) and `.devopsfoundry/app.env` (DOCKERFILE, DOCKER_CONTEXT, VERIFY_SCRIPT, IMAGE_PIN). Commit
+   `.devopsfoundry/`, but not `.terraform/`, plan files or `image.auto.tfvars` (deploy-app's record of the running
+   image).
 5. **Deploy**, after approval: `$DOF/bin/deploy-app --config <app repo>/.devopsfoundry`. It checks the secrets,
    builds, pushes, applies, rolls the service, waits, and runs `VERIFY_SCRIPT`. If ECS rolls the deployment back
    (the circuit breaker), it fails and says so: the previous version is still serving. With `WATCHTOWER_URL` set

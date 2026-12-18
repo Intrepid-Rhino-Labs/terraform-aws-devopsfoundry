@@ -39,7 +39,7 @@ variable "api_security_group_id" { type = string }
 
 # ── Container ──────────────────────────────────────────
 variable "container_image" {
-  description = "Image URI. Empty -> the module's own ECR repo :latest tag."
+  description = "Image URI. Empty -> the module's own ECR repo :latest tag. bin/deploy-app with IMAGE_PIN=sha sets it to that repo's git-<sha> tag."
   type        = string
   default     = ""
 }

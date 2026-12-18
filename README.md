@@ -26,8 +26,8 @@ or straight from git, over HTTPS or SSH, pinned to a release tag (the newest is 
 [Releases page](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/releases)):
 
 ```hcl
-source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.32.1"
-source = "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.32.1"
+source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.33.0"
+source = "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.33.0"
 ```
 
 Each module's README lists its inputs and outputs, and the building blocks have a runnable example under
@@ -141,7 +141,7 @@ reset the domain to Namecheap's default DNS.
 
    ```hcl
    module "namecheap_gateway" {
-     source     = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.32.1"
+     source     = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.33.0"
      subnet_ids = ["subnet-private-a", "subnet-private-b"] # routed through the NAT
      client_ip  = "203.0.113.10"                           # the NAT's Elastic IP
      api_user   = "your_namecheap_username"
@@ -161,7 +161,7 @@ to Namecheap's default DNS. The function costs nothing at rest; the NAT is whate
 
 ```bash
 bin/preflight                                   # check toolchain + AWS + Namecheap + IP whitelist
-bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.32.1 --build-dir dist
+bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.33.0 --build-dir dist
                                                 # scaffold + two-phase provision
 bin/deploy --config ../MySite/.devopsfoundry    # build (optional) + sync + invalidate
 bin/destroy-site --config ../MySite/.devopsfoundry   # tear down; reverts NS to default
@@ -208,9 +208,9 @@ no Namecheap settings (`bin/preflight --existing-zone` skips those checks).
 
 ```bash
 bin/new-site example.com --existing-zone example.com \
-  --config ../MySite/.devopsfoundry --module-ref v1.32.1 --build-dir dist        # apex and www
+  --config ../MySite/.devopsfoundry --module-ref v1.33.0 --build-dir dist        # apex and www
 bin/new-site blog.example.com --existing-zone example.com \
-  --config ../Blog/.devopsfoundry --module-ref v1.32.1 --build-dir dist          # a subdomain, no www
+  --config ../Blog/.devopsfoundry --module-ref v1.33.0 --build-dir dist          # a subdomain, no www
 bin/new-site example.com --existing-zone --config ../MySite/.devopsfoundry ...   # list the zones that fit; choose one
 ```
 
@@ -357,7 +357,7 @@ serving and `--enable-email` are refused in this mode, and `destroy-app` removes
 
 ```bash
 bin/new-app example.com --subdomain app --existing-zone example.com \
-  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.32.1
+  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.33.0
 ```
 
 #### App-owned state
@@ -384,10 +384,38 @@ VERIFY_SCRIPT="scripts/verify-deploy.sh"
 
 Note what a failure here means. The rollout completed and the new image *is* live —
 this is not a failed deploy, it is a deploy that succeeded and produced a broken
-app. Fix forward, or roll back by re-tagging a previous `git-<sha>` image (every
-deploy pushes both `git-<sha>` and `latest`; the task definition pulls `latest`).
+app. Fix forward, or roll back to a previous image: see [Image pinning](#image-pinning).
 An image built with uncommitted changes to tracked files is tagged
 `git-<sha>-dirty` instead, since it isn't exactly that commit.
+
+#### Image pinning
+
+Every deploy pushes the image as both `git-<sha>` and `latest`. Which one the task definition names is
+`IMAGE_PIN` in `app.env`:
+
+- `IMAGE_PIN="sha"` (new app roots from v1.33.0): `deploy-app` applies with `container_image` set to the
+  `git-<sha>` image, so the apply registers a task definition naming it and rolls the service. Once the service runs
+  it, the image is written to `.devopsfoundry/image.auto.tfvars`, which Terraform reads on every later plan and
+  apply in that folder, so they keep the service on it. Keep that file out of git (new roots' `.gitignore` does).
+  Roll back without building or re-tagging:
+
+  ```bash
+  bin/deploy-app --config ../MyApp/.devopsfoundry --image git-abc1234
+  ```
+
+  The repository keeps the newest 10 images, so that's how far back `--image` reaches.
+- `IMAGE_PIN="latest"`, or no `IMAGE_PIN` line (app roots made before v1.33.0): tasks pull `latest`, and
+  `deploy-app` forces a new deployment so they pull the new one. Rolling back means re-tagging an older `git-<sha>`
+  image as `latest`.
+
+To move an existing root to `sha`, add `IMAGE_PIN="sha"` to `app.env` and `image.auto.tfvars` to
+`.devopsfoundry/.gitignore`. The root's `variables.tf` must declare `container_image` and pass it to the module (the
+template always has), and `app.tfvars` must not set it. The next deploy changes the task definition once, from
+`:latest` to `:git-<sha>`. An apply from a checkout without `image.auto.tfvars` moves the service back to `latest`,
+the newest build, which after a `--image` rollback is not what was running.
+
+ECR tags stay mutable: tag immutability that exempts `latest` (`IMMUTABLE_WITH_EXCLUSION`) needs AWS provider
+6.x, and app roots pin `~> 5.0`.
 
 #### Deployment windows (Watchtower)
 

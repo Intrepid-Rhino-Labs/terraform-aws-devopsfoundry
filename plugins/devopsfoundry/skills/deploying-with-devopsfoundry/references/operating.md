@@ -6,6 +6,7 @@ yes first.
 | Task | Command |
 | --- | --- |
 | Redeploy the current code* | `$DOF/bin/deploy-app --config <dir>` |
+| Roll back to an earlier image* | `$DOF/bin/deploy-app --config <dir> --image git-<sha>`. No build. Needs `IMAGE_PIN="sha"` in `app.env` (new roots have it); the repository keeps the newest 10 images |
 | Rotate the Redis token or SMTP password* | `$DOF/bin/rotate-secret --config <dir> redis` or `smtp`. Publishes a new credential while the old one works, rolls the service, retires the old one. Safe to re-run after a failure; `app.tfvars` records progress, so commit it afterwards |
 | Email status | `$DOF/bin/email-status --config <dir>`: sandbox or production, whether the domain is verified (DKIM, MAIL FROM), and the DMARC report record to add |
 | Request SES production access* | `... --request-production --website-url URL --use-case TEXT`. Refused until the domain is ready; the person decides |

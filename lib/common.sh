@@ -384,6 +384,52 @@ df_roll_service() {
   $settled || return 3
 }
 
+# The PRIMARY deployment of an ECS service as "<id> <rolloutState> <task definition>",
+# or nothing when it can't be read. Usage: df_primary_deployment <cluster> <service> <region>
+df_primary_deployment() {
+  aws ecs describe-services --cluster "$1" --services "$2" --region "$3" \
+    --query "services[0].deployments[?status=='PRIMARY'] | [0].[id, rolloutState, taskDefinition]" \
+    --output text 2>/dev/null || true
+}
+
+# Waits out the deployment an apply that pinned <image> started (deploy-app with
+# IMAGE_PIN=sha, v1.33.0). <before> is the PRIMARY deployment id read before the
+# apply. When the apply started none (the task definition already named <image>,
+# say a redeploy of the same commit), it forces one with df_roll_service so tasks
+# pull the image pushed under that tag. Otherwise success means the service
+# settled on a task definition that runs <image>: a circuit-breaker rollback
+# settles too, on the previous one. Returns like df_roll_service: 0 live,
+# 1 couldn't roll, 2 rolled back, 3 didn't settle.
+# Usage: df_await_pinned_rollout <cluster> <service> <region> <before> <image>
+df_await_pinned_rollout() {
+  local cluster="$1" service="$2" region="$3" before="$4" image="$5" primary state td images settled=true
+  read -r primary state td < <(df_primary_deployment "$cluster" "$service" "$region") || true
+  if [[ -z "$primary" || "$primary" == None || "$primary" == "$before" ]]; then
+    df_roll_service "$cluster" "$service" "$region"; return
+  fi
+  aws ecs wait services-stable --cluster "$cluster" --services "$service" --region "$region" || settled=false
+  read -r primary state td < <(df_primary_deployment "$cluster" "$service" "$region") || true
+  images="$(aws ecs describe-task-definition --task-definition "${td:-none}" --region "$region" \
+    --query 'taskDefinition.containerDefinitions[].image' --output text 2>/dev/null | tr '\t' '\n')" || images=""
+  if [[ "$state" == FAILED ]] || ! grep -qxF -- "$image" <<<"$images"; then
+    echo "  the deployment of $image failed; $service is on ${td:-?} (${state:-unknown})" >&2
+    return 2
+  fi
+  $settled || return 3
+}
+
+# Writes the image an app's service runs to <config>/image.auto.tfvars, which
+# Terraform reads on every plan and apply in that folder, so a later apply keeps
+# the service on it. Usage: df_write_image_pin <config> <image>
+df_write_image_pin() {
+  local tmp="$1/image.auto.tfvars.df-new"
+  {
+    echo "# Written by bin/deploy-app (IMAGE_PIN=sha in app.env): the image this app's service runs."
+    echo "# Terraform reads it on every plan and apply here. deploy-app rewrites it; don't commit it."
+    printf 'container_image = "%s"\n' "$2"
+  } > "$tmp" && mv "$tmp" "$1/image.auto.tfvars"
+}
+
 # Run terraform in a config dir. Usage: df_tf_at <config_dir> <args...>
 # Writes an app root's namecheap.tf (v1.18.2). `live` reads Namecheap
 # credentials from the environment, for a root whose Terraform manages the

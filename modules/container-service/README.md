@@ -91,7 +91,7 @@ A containerized service on ECS Fargate behind an HTTPS ALB, framework-neutral: y
 | alb\_access\_logs\_bucket | Existing bucket for the ALB access logs, which must already allow ELB log delivery (see AWS's ALB access logs guide). Empty (default) = create one. | `string` | `""` | no |
 | alb\_access\_logs\_retention\_days | Days to keep access logs in the bucket this module creates. | `number` | `90` | no |
 | alb\_deletion\_protection | Block deleting the ALB until this is set back to false. Leave off if you tear stacks down with destroy-app. Ignored when create\_alb = false. | `bool` | `false` | no |
-| container\_image | Image URI. Empty -> the module's own ECR repo :latest tag. | `string` | `""` | no |
+| container\_image | Image URI. Empty -> the module's own ECR repo :latest tag. bin/deploy-app with IMAGE\_PIN=sha sets it to that repo's git-<sha> tag. | `string` | `""` | no |
 | container\_insights | Turn on CloudWatch Container Insights for the cluster (billed per metric). Ignored when create\_cluster = false. | `bool` | `false` | no |
 | container\_port | n/a | `number` | `8080` | no |
 | cpu | Fargate task CPU units (256/512/1024/...) | `number` | `512` | no |

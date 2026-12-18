@@ -3,6 +3,15 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.31.1
+
+- The repository moved to the Intrepid-Rhino-Labs organization: it is now
+  `github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`, and Watchtower is
+  `github.com/Intrepid-Rhino-Labs/Watchtower`. GitHub redirects the old URLs, so existing pins keep working; update
+  them when convenient. `bin/new-app` and `bin/new-site` now write the new URL, and the plugin marketplace is
+  `Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`. The Terraform Registry entry is still
+  `theJuddson/devopsfoundry/aws`. No module changes, so upgrading plans no change.
+
 ## v1.31.0
 
 - New `cost-read` module: read-only access to an account's costs, as an IAM policy document for the role of an app

@@ -73,7 +73,7 @@ t_new_site_config_scaffolds_a_pinned_committable_root() {
   local cfg="$TMP/site-repo/.devopsfoundry"
   new_site --config "$cfg" --module-ref v9.9.9 --build-dir public >/dev/null || true   # stops at the prompt
   [[ -f "$cfg/main.tf" ]] || fail "main.tf must be scaffolded into --config"
-  grep -q 'source *= "git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules/static-site?ref=v9.9.9"' \
+  grep -q 'source *= "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/static-site?ref=v9.9.9"' \
     "$cfg/main.tf" || fail "modules must be pinned to the release: $(grep source "$cfg/main.tf")"
   ! grep -q '\.\./\.\./modules\|__MODULE' "$cfg/main.tf" || fail "no relative or unrendered module sources"
   grep -q 'key = "devopsfoundry/example.com/terraform.tfstate"' "$cfg/backend.tf" || fail "state key must not depend on where the root lives"

@@ -1,13 +1,13 @@
 {
   "name": "devopsfoundry",
-  "version": "1.31.0",
+  "version": "1.31.1",
   "description": "Put apps and static sites on AWS with DevOpsFoundry, a Terraform toolkit: container services on ECS Fargate behind HTTPS with optional Postgres, Redis and SES email, or S3 and CloudFront sites, with DNS and certificates. A skill for deploying and operating with its bin/ scripts, and a hook that asks before steps that skip their plan approval.",
   "author": {
     "name": "Juddson Sharp",
     "url": "https://github.com/theJuddson"
   },
-  "homepage": "https://github.com/theJuddson/terraform-aws-devopsfoundry",
-  "repository": "https://github.com/theJuddson/terraform-aws-devopsfoundry",
+  "homepage": "https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry",
+  "repository": "https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry",
   "license": "Apache-2.0",
   "keywords": [
     "aws",
@@ -42,6 +42,6 @@
       "Read",
       "Write"
     ],
-    "websiteURL": "https://github.com/theJuddson/terraform-aws-devopsfoundry"
+    "websiteURL": "https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry"
   }
 }

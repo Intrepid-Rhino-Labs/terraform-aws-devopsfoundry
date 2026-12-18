@@ -24,7 +24,7 @@ module "zone_security" {
 **DNSSEC is not finished at apply.** Resolvers only validate the zone once the registrar publishes the `ds_record`
 output (or `ds_record_fields`, for registrars such as Namecheap that ask for its parts). Turning DNSSEC off needs the
 same care in reverse, or the domain stops resolving for validating resolvers. Follow
-[docs/dnssec.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/docs/dnssec.md) for both.
+[docs/dnssec.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/docs/dnssec.md) for both.
 
 **Query logging** writes each query Route53 answers to `/aws/route53/<zone>`, billed per GB ingested and stored.
 Each zone uses one of the 10 CloudWatch Logs resource policies an account may have per region.

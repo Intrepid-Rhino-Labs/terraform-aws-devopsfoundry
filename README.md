@@ -23,11 +23,11 @@ module "bucket" {
 ```
 
 or straight from git, over HTTPS or SSH, pinned to a release tag (the newest is on the
-[Releases page](https://github.com/theJuddson/terraform-aws-devopsfoundry/releases)):
+[Releases page](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/releases)):
 
 ```hcl
-source = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.0"
-source = "git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.0"
+source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.1"
+source = "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.31.1"
 ```
 
 Each module's README lists its inputs and outputs, and the building blocks have a runnable example under
@@ -36,43 +36,43 @@ Each module's README lists its inputs and outputs, and the building blocks have 
 | Module | What it makes |
 | --- | --- |
 | **Building blocks** | |
-| [object-store](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/object-store) | Private S3 bucket: SSE-KMS, versioning, TLS-only policy, lifecycle rules, a policy granting one prefix |
-| [kms-key](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/kms-key) | Customer managed key with alias and key policy, plus a policy letting an app create and use its own tagged keys |
-| [shared-filesystem](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/shared-filesystem) | EFS with mount targets and an NFS-only security group, plus a policy for access points made at run time |
-| [task-runner](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/task-runner) | Fargate and Fargate Spot cluster for one-off `RunTask` jobs, with roles, logs and a controller policy |
-| [ecr-repository](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/ecr-repository) | ECR repository with scan on push and a lifecycle policy |
-| [ec2-host](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/ec2-host) | SSM-only EC2 instance with a data volume that survives replacement, and scheduled snapshots |
-| [watchtower](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/watchtower) | A [Watchtower](https://github.com/theJuddson/Watchtower) monitoring collector: 443 only, its own Let's Encrypt certificate, SES mail through its role, data that survives replacement |
-| [watchtower-agent](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/watchtower-agent) | User data and IAM policy that install and enroll the Watchtower agent on your hosts (Amazon Linux or Ubuntu) |
-| [budget-alarm](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/budget-alarm) | Monthly AWS Budgets alarm to email or SNS |
-| [cost-read](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/cost-read) | Read-only IAM policy for an app that shows the account's costs (Cost Explorer) |
-| [organization](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/organization) | An AWS Organization and member accounts, one per venture that needs its own boundary |
-| [identity-center](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/identity-center) | IAM Identity Center users, groups, permission sets and account assignments: who can do what in which account |
-| [project-access](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/project-access) | A role (and optional MFA-only IAM user) limited to one project's tagged resources in a shared account |
-| [route53-zone-security](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/route53-zone-security) | DNSSEC signing and DNS query logging for a hosted zone (us-east-1) |
+| [object-store](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/object-store) | Private S3 bucket: SSE-KMS, versioning, TLS-only policy, lifecycle rules, a policy granting one prefix |
+| [kms-key](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/kms-key) | Customer managed key with alias and key policy, plus a policy letting an app create and use its own tagged keys |
+| [shared-filesystem](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/shared-filesystem) | EFS with mount targets and an NFS-only security group, plus a policy for access points made at run time |
+| [task-runner](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/task-runner) | Fargate and Fargate Spot cluster for one-off `RunTask` jobs, with roles, logs and a controller policy |
+| [ecr-repository](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/ecr-repository) | ECR repository with scan on push and a lifecycle policy |
+| [ec2-host](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/ec2-host) | SSM-only EC2 instance with a data volume that survives replacement, and scheduled snapshots |
+| [watchtower](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/watchtower) | A [Watchtower](https://github.com/Intrepid-Rhino-Labs/Watchtower) monitoring collector: 443 only, its own Let's Encrypt certificate, SES mail through its role, data that survives replacement |
+| [watchtower-agent](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/watchtower-agent) | User data and IAM policy that install and enroll the Watchtower agent on your hosts (Amazon Linux or Ubuntu) |
+| [budget-alarm](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/budget-alarm) | Monthly AWS Budgets alarm to email or SNS |
+| [cost-read](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/cost-read) | Read-only IAM policy for an app that shows the account's costs (Cost Explorer) |
+| [organization](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/organization) | An AWS Organization and member accounts, one per venture that needs its own boundary |
+| [identity-center](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/identity-center) | IAM Identity Center users, groups, permission sets and account assignments: who can do what in which account |
+| [project-access](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/project-access) | A role (and optional MFA-only IAM user) limited to one project's tagged resources in a shared account |
+| [route53-zone-security](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/route53-zone-security) | DNSSEC signing and DNS query logging for a hosted zone (us-east-1) |
 | **Web stack** | |
-| [networking](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/networking) | VPC, public and private subnets, optional NAT gateway, security groups |
-| [container-service](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/container-service) | Fargate service behind an HTTPS ALB, with its ECR repository, logs and Route53 alias |
-| [database](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/database) | RDS PostgreSQL with an AWS-managed master password |
-| [cache](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/cache) | ElastiCache Redis, encrypted, with an auth token |
-| [email](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/email) | SES domain identity, DKIM, DMARC and SMTP credentials |
-| [shared-platform](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/shared-platform) | Finds another stack's VPC, ALB and cluster so a small app can share them |
-| [full-stack](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/full-stack) | All of the above composed, as `bin/new-app` uses it |
+| [networking](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/networking) | VPC, public and private subnets, optional NAT gateway, security groups |
+| [container-service](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/container-service) | Fargate service behind an HTTPS ALB, with its ECR repository, logs and Route53 alias |
+| [database](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/database) | RDS PostgreSQL with an AWS-managed master password |
+| [cache](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/cache) | ElastiCache Redis, encrypted, with an auth token |
+| [email](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/email) | SES domain identity, DKIM, DMARC and SMTP credentials |
+| [shared-platform](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/shared-platform) | Finds another stack's VPC, ALB and cluster so a small app can share them |
+| [full-stack](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/full-stack) | All of the above composed, as `bin/new-app` uses it |
 | **DNS and static sites** | |
-| [route53-zone](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/route53-zone) | Hosted zone and ACM validation records |
-| [acm-cert](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/acm-cert) | Certificate for the apex and wildcard (us-east-1) |
-| [static-site](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/static-site) | Private S3 bucket behind CloudFront with Origin Access Control |
-| [route53-records](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/route53-records) | CloudFront aliases and optional Google Workspace mail records |
-| [namecheap-ns](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/namecheap-ns) | Points a Namecheap domain's nameservers at Route53 |
-| [namecheap-gateway](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/namecheap-gateway) | A Lambda that makes Namecheap nameserver calls from a NAT's fixed IP, with the API key in SSM |
-| [namecheap-ns-gateway](https://github.com/theJuddson/terraform-aws-devopsfoundry/tree/main/modules/namecheap-ns-gateway) | `namecheap-ns` through the gateway: no Namecheap credentials or allowlisted IP where Terraform runs |
+| [route53-zone](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/route53-zone) | Hosted zone and ACM validation records |
+| [acm-cert](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/acm-cert) | Certificate for the apex and wildcard (us-east-1) |
+| [static-site](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/static-site) | Private S3 bucket behind CloudFront with Origin Access Control |
+| [route53-records](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/route53-records) | CloudFront aliases and optional Google Workspace mail records |
+| [namecheap-ns](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/namecheap-ns) | Points a Namecheap domain's nameservers at Route53 |
+| [namecheap-gateway](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/namecheap-gateway) | A Lambda that makes Namecheap nameserver calls from a NAT's fixed IP, with the API key in SSM |
+| [namecheap-ns-gateway](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/tree/main/modules/namecheap-ns-gateway) | `namecheap-ns` through the gateway: no Namecheap credentials or allowlisted IP where Terraform runs |
 
 ## The CLI: clone and run
 
 The scripts run from a checkout of this repository:
 
 ```bash
-git clone https://github.com/theJuddson/terraform-aws-devopsfoundry DevOpsFoundry
+git clone https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry DevOpsFoundry
 cd DevOpsFoundry
 ```
 
@@ -141,7 +141,7 @@ reset the domain to Namecheap's default DNS.
 
    ```hcl
    module "namecheap_gateway" {
-     source     = "git::https://github.com/theJuddson/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.31.0"
+     source     = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.31.1"
      subnet_ids = ["subnet-private-a", "subnet-private-b"] # routed through the NAT
      client_ip  = "203.0.113.10"                           # the NAT's Elastic IP
      api_user   = "your_namecheap_username"
@@ -161,7 +161,7 @@ to Namecheap's default DNS. The function costs nothing at rest; the NAT is whate
 
 ```bash
 bin/preflight                                   # check toolchain + AWS + Namecheap + IP whitelist
-bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.31.0 --build-dir dist
+bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.31.1 --build-dir dist
                                                 # scaffold + two-phase provision
 bin/deploy --config ../MySite/.devopsfoundry    # build (optional) + sync + invalidate
 bin/destroy-site --config ../MySite/.devopsfoundry   # tear down; reverts NS to default
@@ -208,9 +208,9 @@ no Namecheap settings (`bin/preflight --existing-zone` skips those checks).
 
 ```bash
 bin/new-site example.com --existing-zone example.com \
-  --config ../MySite/.devopsfoundry --module-ref v1.31.0 --build-dir dist        # apex and www
+  --config ../MySite/.devopsfoundry --module-ref v1.31.1 --build-dir dist        # apex and www
 bin/new-site blog.example.com --existing-zone example.com \
-  --config ../Blog/.devopsfoundry --module-ref v1.31.0 --build-dir dist          # a subdomain, no www
+  --config ../Blog/.devopsfoundry --module-ref v1.31.1 --build-dir dist          # a subdomain, no www
 bin/new-site example.com --existing-zone --config ../MySite/.devopsfoundry ...   # list the zones that fit; choose one
 ```
 
@@ -253,7 +253,7 @@ touching AWS:
    site repo's `.devopsfoundry/` (not `.terraform/` or the lock file), and add the
    `.gitignore` from `templates/static/gitignore.tmpl`.
 2. Change each `source = "../../modules/<name>"` to
-   `"git::ssh://git@github.com/theJuddson/terraform-aws-devopsfoundry//modules/<name>?ref=vX.Y.Z"`,
+   `"git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/<name>?ref=vX.Y.Z"`,
    and make the `site.env` paths relative to the repo.
 3. `terraform -chdir=<dir> init -backend-config=<DevOpsFoundry>/backend.tfvars`, then
    `plan`. It must report no changes; if it doesn't, pin the release the site was
@@ -357,7 +357,7 @@ serving and `--enable-email` are refused in this mode, and `destroy-app` removes
 
 ```bash
 bin/new-app example.com --subdomain app --existing-zone example.com \
-  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.31.0
+  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.31.1
 ```
 
 #### App-owned state
@@ -391,7 +391,7 @@ An image built with uncommitted changes to tracked files is tagged
 
 #### Deployment windows (Watchtower)
 
-With a [Watchtower](https://github.com/theJuddson/Watchtower) collector (the `watchtower` module),
+With a [Watchtower](https://github.com/Intrepid-Rhino-Labs/Watchtower) collector (the `watchtower` module),
 `deploy-app`, `deploy` and `rotate-secret` open a deployment window around each run, so Watchtower holds the
 target's alerts while it changes and learns how long its deploys take. It is optional: without `WATCHTOWER_URL`
 nothing changes and no request is made. Set it in the checkout's `.env`, or per app or site in `app.env` /
@@ -542,7 +542,7 @@ AWS profile/OIDC, so the flow lifts into GitHub Actions when ready — point the
 
 ### With AI agents
 
-[AGENTS.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/AGENTS.md) holds the rules for AI coding
+[AGENTS.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/AGENTS.md) holds the rules for AI coding
 agents that use or change DevOpsFoundry (`CLAUDE.md` imports it for Claude Code):
 - what a person must approve;
 - how secrets are handled;
@@ -565,16 +565,16 @@ Give them to your agent, or follow them yourself:
 before any command that skips a plan approval and blocks reading `.env` or fetching secret values. The scripts still
 run from your checkout, so the skill asks where it is.
 
-- Claude Code (2.1.275 or later): `/plugin install devopsfoundry --marketplace theJuddson/terraform-aws-devopsfoundry`.
-  Earlier versions: `/plugin marketplace add theJuddson/terraform-aws-devopsfoundry`, then
+- Claude Code (2.1.275 or later): `/plugin install devopsfoundry --marketplace Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`.
+  Earlier versions: `/plugin marketplace add Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`, then
   `/plugin install devopsfoundry@devopsfoundry`.
-- Codex: `codex plugin marketplace add theJuddson/terraform-aws-devopsfoundry`, then install **devopsfoundry** from
+- Codex: `codex plugin marketplace add Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`, then install **devopsfoundry** from
   `/plugins`.
-- Cursor: Settings, Plugins, Team Marketplaces, Import from Repo, `theJuddson/terraform-aws-devopsfoundry`. Cursor
+- Cursor: Settings, Plugins, Team Marketplaces, Import from Repo, `Intrepid-Rhino-Labs/terraform-aws-devopsfoundry`. Cursor
   takes the skill but not the hook.
 
 The hook is a best-effort guard, not a security boundary. Without a plugin, paste
-[docs/CONSUMER_PROMPT.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/docs/CONSUMER_PROMPT.md)
+[docs/CONSUMER_PROMPT.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/docs/CONSUMER_PROMPT.md)
 into the agent instead.
 
 ## Repository layout
@@ -609,9 +609,9 @@ v1.1.0 state layout) plans no change. `bin/check-readme-pins` fails when this RE
 examples pin an older release than the newest `## vX.Y.Z` in `CHANGELOG.md`; a release PR runs
 `bin/check-readme-pins --fix` after adding its CHANGELOG entry.
 None of them calls AWS. All run on every pull request (`.github/workflows/checks.yml`). Accepted checkov findings are
-listed in [docs/checkov-accepted.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/docs/checkov-accepted.md).
+listed in [docs/checkov-accepted.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/docs/checkov-accepted.md).
 
 ## Contributing, security, license
 
-See [CONTRIBUTING.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/SECURITY.md) and [CHANGELOG.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/CHANGELOG.md).
-Licensed under the [Apache License 2.0](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/LICENSE). Where the code comes from: [docs/PROVENANCE.md](https://github.com/theJuddson/terraform-aws-devopsfoundry/blob/main/docs/PROVENANCE.md).
+See [CONTRIBUTING.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/CONTRIBUTING.md), [SECURITY.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/SECURITY.md) and [CHANGELOG.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/CHANGELOG.md).
+Licensed under the [Apache License 2.0](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/LICENSE). Where the code comes from: [docs/PROVENANCE.md](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/blob/main/docs/PROVENANCE.md).

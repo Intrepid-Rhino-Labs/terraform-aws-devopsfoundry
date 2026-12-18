@@ -1,6 +1,6 @@
 # watchtower
 
-A [Watchtower](https://github.com/Intrepid-Rhino-Labs/Watchtower) collector: the server that takes metrics from
+A [Watchtower](https://github.com/Intrepid-Rhino-Labs/DevOpsWatchtower) collector: the server that takes metrics from
 Watchtower agents (hosts, containers, Fargate tasks) and pushes from apps, stores them, runs alarms and serves the
 dashboard. One Graviton host from `ec2-host`, about $12 a month on the default `t4g.micro`.
 

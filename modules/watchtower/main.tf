@@ -12,6 +12,8 @@ locals {
   ses_region = coalesce(var.ses_region, local.region)
   # s3://bucket/key -> the one object the host may read.
   release_s3 = startswith(var.release_url, "s3://") ? regex("^s3://([^/]+)/(.+)$", var.release_url) : null
+  # The same for the brand zip, when there is one.
+  brand_s3 = try(regex("^s3://([^/]+)/(.+)$", var.brand_url), null)
   # All three or none; the precondition on the host policy refuses a partial set.
   oidc = var.oidc_issuer != null && var.oidc_client_id != null && var.oidc_client_secret_arn != null
 
@@ -26,6 +28,7 @@ locals {
     var.rules_yaml != "" ? "--rules /etc/watchtower/rules.yaml" : "",
     local.oidc ? "--oidc-issuer ${var.oidc_issuer} --oidc-client-id ${var.oidc_client_id}" : "",
     local.oidc && var.oidc_name != null ? "--oidc-name ${var.oidc_name}" : "",
+    var.brand_url != null ? "--brand /etc/watchtower/brand" : "",
     join(" ", var.extra_flags),
   ]))
 
@@ -58,6 +61,8 @@ locals {
     curl_insecure = var.acme_directory != ""
     oidc_secret   = local.oidc ? var.oidc_client_secret_arn : ""
     oidc_json_key = var.oidc_client_secret_json_key == null ? "" : var.oidc_client_secret_json_key
+    brand_url     = var.brand_url == null ? "" : var.brand_url
+    brand_sha256  = var.brand_sha256 == null ? "" : var.brand_sha256
     collector_uid = 61001
     agent_uid     = 61002
   })
@@ -111,6 +116,14 @@ data "aws_iam_policy_document" "host" {
     }
   }
   dynamic "statement" {
+    for_each = local.brand_s3 == null ? [] : [1]
+    content {
+      sid       = "ReadTheBrand"
+      actions   = ["s3:GetObject"]
+      resources = ["arn:${data.aws_partition.current.partition}:s3:::${local.brand_s3[0]}/${local.brand_s3[1]}"]
+    }
+  }
+  dynamic "statement" {
     for_each = var.mail_from == null || var.ses_identity_arn == null ? [] : [1]
     content {
       sid     = "SendAsTheIdentity"
@@ -136,6 +149,14 @@ data "aws_iam_policy_document" "host" {
       condition     = !(local.oidc && var.rules_in_user_data)
       error_message = "OpenID Connect sign-in needs the current user data; it can't be used with rules_in_user_data."
     }
+    precondition {
+      condition     = (var.brand_url == null) == (var.brand_sha256 == null)
+      error_message = "Set brand_url and brand_sha256 together, or neither."
+    }
+    precondition {
+      condition     = !(var.brand_url != null && var.rules_in_user_data)
+      error_message = "A brand needs the current user data; it can't be used with rules_in_user_data."
+    }
   }
 }
 
@@ -151,10 +172,10 @@ module "host" {
   snapshot_retain_count       = var.snapshot_retain_count
   kms_key_arn                 = var.kms_key_arn
   user_data                   = local.user_data
-  # A new release or settings replace the instance; the data volume is kept.
+  # A new release, brand or settings replace the instance; the data volume is kept.
   # Rules don't (see aws_ssm_parameter.rules), unless rules_in_user_data.
   user_data_replace_on_change = true
-  inline_policy_jsons = (local.release_s3 == null && var.mail_from == null && !local.health_check && !local.rules_alarm && !local.oidc ? {} :
+  inline_policy_jsons = (local.release_s3 == null && local.brand_s3 == null && var.mail_from == null && !local.health_check && !local.rules_alarm && !local.oidc ? {} :
   { "${var.name}-watchtower" = data.aws_iam_policy_document.host.json })
   tags = var.tags
 }

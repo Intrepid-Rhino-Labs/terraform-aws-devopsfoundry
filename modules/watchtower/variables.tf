@@ -50,6 +50,28 @@ variable "release_sha256" {
   }
 }
 
+variable "brand_url" {
+  description = "Optional: a `.zip` of the collector's own name and art (DevOpsWatchtower's brand directory: `brand.json`, `logo-light.svg`, `logo-dark.svg`, `icon.svg` and the icon PNGs, at the zip's top level), as `https://...` or `s3://bucket/key`. The host unpacks it to `/etc/watchtower/brand` and starts the collector with `--brand`. An `s3://` URL gives the host read access to that one object. Needs DevOpsWatchtower v0.34.0 or later for the icon files; older collectors read only `brand.json`, `logo`, `mark` and `favicon`. A new zip replaces the instance; the data volume is kept."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.brand_url == null || can(regex("^(https://|s3://[^/]+/.+)", var.brand_url))
+    error_message = "brand_url must be an https:// URL or s3://bucket/key."
+  }
+}
+
+variable "brand_sha256" {
+  description = "SHA-256 of the zip at `brand_url`. The host refuses any other file. Set with `brand_url`."
+  type        = string
+  default     = null
+
+  validation {
+    condition     = var.brand_sha256 == null || can(regex("^[0-9a-f]{64}$", var.brand_sha256))
+    error_message = "brand_sha256 must be 64 lowercase hex characters."
+  }
+}
+
 variable "rules_yaml" {
   description = "Alarm rules and probes, as Watchtower's YAML. Empty for none. They reach the host through an SSM parameter, and a change restarts the collector within a minute; it doesn't replace the instance. Gzipped, they must fit 4 KB."
   type        = string

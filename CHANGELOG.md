@@ -3,6 +3,16 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.33.0
+
+- `deploy-app` can pin the task definition to the `git-<sha>` image instead of `:latest` (#64). With
+  `IMAGE_PIN="sha"` in `app.env` it applies with `container_image` set to that image, waits for the service to run
+  it (a circuit-breaker rollback still fails the deploy), and records it in `.devopsfoundry/image.auto.tfvars` so later
+  applies keep it. `--image git-<sha>` deploys an image already in ECR without building: a rollback with no
+  re-tagging. New app roots get `IMAGE_PIN="sha"` and ignore `image.auto.tfvars`; existing roots keep pulling
+  `:latest` until they add the line, after which their next deploy changes the task definition once. No module
+  changes, so upgrading plans no change. ECR tags stay mutable: `IMMUTABLE_WITH_EXCLUSION` needs AWS provider 6.x.
+
 ## v1.32.1
 
 - Watchtower is open source as DevOpsWatchtower: links now point at

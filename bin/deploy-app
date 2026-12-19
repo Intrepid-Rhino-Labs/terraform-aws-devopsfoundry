@@ -2,17 +2,22 @@
 # deploy-app — build the app image, push to ECR, roll the ECS service, wait for
 #              stability, health-check. Reads <config>/app.env for build config.
 #
-# Usage: bin/deploy-app --config <dir> [--yes]
+# Usage: bin/deploy-app --config <dir> [--image git-<sha>] [--yes]
+#
+# With IMAGE_PIN=sha in app.env the task definition names the git-<sha> image
+# (kept in <config>/image.auto.tfvars), so a rollback is `--image git-<old sha>`:
+# no build, no re-tagging. Without it, tasks pull :latest as before.
 set -euo pipefail
 DF_SCRIPT_NAME="deploy-app"
 source "$(cd "$(dirname "$0")/.." && pwd)/lib/common.sh"
 source "$DF_ROOT/lib/watchtower.sh"
 df_load_env
 
-CONFIG=""; YES=false
+CONFIG=""; YES=false; IMAGE=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --config) CONFIG="$2"; shift 2 ;;
+    --image)  IMAGE="$2"; shift 2 ;;
     --yes|-y) YES=true; shift ;;
     *)        die "Unknown arg: $1" ;;
   esac
@@ -21,11 +26,31 @@ CONFIG="$(df_resolve_config "$CONFIG")"
 df_ensure_app_init "$CONFIG"
 [[ -f "$CONFIG/app.env" ]] || die "Missing $CONFIG/app.env"
 DOCKERFILE="Dockerfile"; DOCKER_CONTEXT="."; DOCKER_BUILD_ARGS=""; VERIFY_SCRIPT=""
+# latest: tasks pull :latest (every app root before v1.33.0). sha: the task
+# definition names the git-<sha> image this deploy pushed.
+IMAGE_PIN="latest"
 # shellcheck disable=SC1091
 source "$CONFIG/app.env"
 
 REPO_ROOT="$(dirname "$CONFIG")"
 TFVARS=(-var-file=app.tfvars)
+
+case "$IMAGE_PIN" in
+  latest|sha) ;;
+  *) die "IMAGE_PIN in app.env must be sha or latest, not: $IMAGE_PIN" ;;
+esac
+if [[ "$IMAGE_PIN" == sha ]]; then
+  # Roots scaffolded without the variable can't take the pin.
+  cat "$CONFIG"/*.tf 2>/dev/null | grep -q '^variable "container_image"' \
+    || die "IMAGE_PIN=sha needs a container_image variable in $CONFIG (copy it from templates/full-stack/variables.tf and pass it to the module as container_image)"
+  [[ -z "$(df_tfvar "$CONFIG/app.tfvars" container_image)" ]] \
+    || die "app.tfvars sets container_image, which IMAGE_PIN=sha manages: remove it, or set IMAGE_PIN=latest"
+elif [[ -n "$IMAGE" ]]; then
+  die "--image needs IMAGE_PIN=sha in app.env: without it the task definition pulls :latest"
+fi
+if [[ -n "$IMAGE" && ! "$IMAGE" =~ ^git-[0-9a-zA-Z._-]+$ ]]; then
+  die "--image takes a git-<sha> tag this app pushed, e.g. git-abc1234"
+fi
 
 echo ""
 echo "DevOpsFoundry — Deploy app"
@@ -51,10 +76,15 @@ REGION="${AWS_REGION:-us-east-1}"
 pass "ECR: $ECR_URL"
 pass "ECS: $CLUSTER / $SERVICE"
 
-# Image tags: git-<sha> (immutable record) + latest (what the task def pulls).
-SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo manual)"
+# Image tags: git-<sha> (immutable record) + latest. With IMAGE_PIN=latest the
+# task def pulls latest; with sha it names git-<sha>.
+if [[ -n "$IMAGE" ]]; then
+  SHA="${IMAGE#git-}"
+else
+  SHA="$(git -C "$REPO_ROOT" rev-parse --short HEAD 2>/dev/null || echo manual)"
+fi
 # An image built from uncommitted changes isn't that commit, so its tag says so.
-if [[ "$SHA" != manual ]] && df_git_dirty "$REPO_ROOT"; then
+if [[ -z "$IMAGE" && "$SHA" != manual ]] && df_git_dirty "$REPO_ROOT"; then
   warn "Uncommitted changes in $REPO_ROOT: tagging this image git-$SHA-dirty"
   SHA="$SHA-dirty"
 fi
@@ -78,9 +108,18 @@ if [[ ${#SECRET_ARNS[@]} -gt 0 ]]; then
   pass "Secrets present"
 fi
 
-[[ -f "$REPO_ROOT/$DOCKERFILE" ]] || die "Dockerfile not found: $REPO_ROOT/$DOCKERFILE (set DOCKERFILE in app.env)"
+if [[ -n "$IMAGE" ]]; then
+  step "Checking $IMAGE is in ECR"
+  aws ecr describe-images --repository-name "${ECR_URL#*/}" --image-ids imageTag="$IMAGE" \
+    --region "$REGION" >/dev/null 2>&1 || die "No image tagged $IMAGE in ${ECR_URL#*/} (it may have expired: the repository keeps the newest images)"
+  pass "Found $IMAGE"
+  PROMPT="Deploy the existing image $IMAGE to $SERVICE_URL (no build)?"
+else
+  [[ -f "$REPO_ROOT/$DOCKERFILE" ]] || die "Dockerfile not found: $REPO_ROOT/$DOCKERFILE (set DOCKERFILE in app.env)"
+  PROMPT="Build + deploy $SHA to $SERVICE_URL?"
+fi
 if [[ "$YES" != true ]]; then
-  read -r -p "Build + deploy $SHA to $SERVICE_URL? (y/N) " c; [[ "$c" == [yY] ]] || { echo "Aborted."; exit 0; }
+  read -r -p "$PROMPT (y/N) " c; [[ "$c" == [yY] ]] || { echo "Aborted."; exit 0; }
 fi
 
 # A Watchtower deployment window (optional, lib/watchtower.sh), closed as failed on any exit before done.
@@ -88,31 +127,47 @@ trap 'df_wt_on_exit $?' EXIT
 APP_NAME="$(df_tfvar "$CONFIG/app.tfvars" name)"
 df_wt_start deploy-app "${APP_NAME:-$SERVICE}" "Deploy git-$SHA to $SERVICE_URL" "git-$SHA"
 
-step "Building image ($PLATFORM)"
-# shellcheck disable=SC2086
-( cd "$REPO_ROOT" && docker build --platform "$PLATFORM" $DOCKER_BUILD_ARGS \
-    -f "$DOCKERFILE" -t "$TAG_SHA" -t "$TAG_LATEST" "$DOCKER_CONTEXT" ) || die "docker build failed"
-pass "Built $TAG_SHA"
+if [[ -z "$IMAGE" ]]; then
+  step "Building image ($PLATFORM)"
+  # shellcheck disable=SC2086
+  ( cd "$REPO_ROOT" && docker build --platform "$PLATFORM" $DOCKER_BUILD_ARGS \
+      -f "$DOCKERFILE" -t "$TAG_SHA" -t "$TAG_LATEST" "$DOCKER_CONTEXT" ) || die "docker build failed"
+  pass "Built $TAG_SHA"
 
-step "Pushing to ECR"
-aws ecr get-login-password --region "$REGION" \
-  | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null || die "ECR login failed"
-docker push "$TAG_SHA"   >/dev/null || die "push (sha) failed"
-docker push "$TAG_LATEST" >/dev/null || die "push (latest) failed"
-pass "Pushed git-$SHA + latest"
+  step "Pushing to ECR"
+  aws ecr get-login-password --region "$REGION" \
+    | docker login --username AWS --password-stdin "$REGISTRY" >/dev/null || die "ECR login failed"
+  docker push "$TAG_SHA"   >/dev/null || die "push (sha) failed"
+  docker push "$TAG_LATEST" >/dev/null || die "push (latest) failed"
+  pass "Pushed git-$SHA + latest"
+fi
 
-# Apply brings desired_count to its configured value (first deploy scales 0->N,
-# now that an image exists). No-op on subsequent deploys.
-step "terraform apply (sync desired_count + infra)"
-df_tf_at "$CONFIG" apply -input=false -auto-approve "${TFVARS[@]}"
-pass "Applied"
-
-# Roll tasks to pull the new :latest (the task-def image tag is unchanged, so
-# apply alone won't redeploy on subsequent runs).
-step "Rolling ECS service and waiting for it to stabilize"
 LOGS="$(df_tf_at "$CONFIG" output -raw log_group 2>/dev/null || echo "the service's log group")"
-df_wt_ensure 600 "ECS waits up to 10 min for the service to stabilize"
-roll_rc=0; df_roll_service "$CLUSTER" "$SERVICE" "$REGION" || roll_rc=$?
+if [[ "$IMAGE_PIN" == sha ]]; then
+  # The apply registers a task definition naming git-<sha> and rolls the
+  # service to it. image.auto.tfvars is rewritten only once that deployment is
+  # live, so a failed one leaves later applies on the image still serving.
+  BEFORE="$(df_primary_deployment "$CLUSTER" "$SERVICE" "$REGION" | awk '{print $1}')"
+  step "terraform apply (task definition -> git-$SHA, desired_count + infra)"
+  df_wt_ensure 900 "the apply rolls the service; ECS waits up to 10 min for it to stabilize"
+  df_tf_at "$CONFIG" apply -input=false -auto-approve "${TFVARS[@]}" -var "container_image=$TAG_SHA" \
+    || die "terraform apply failed. If it failed waiting for the service, check its tasks' logs: $LOGS"
+  pass "Applied"
+  step "Waiting for the service to run git-$SHA"
+  roll_rc=0; df_await_pinned_rollout "$CLUSTER" "$SERVICE" "$REGION" "$BEFORE" "$TAG_SHA" || roll_rc=$?
+else
+  # Apply brings desired_count to its configured value (first deploy scales 0->N,
+  # now that an image exists). No-op on subsequent deploys.
+  step "terraform apply (sync desired_count + infra)"
+  df_tf_at "$CONFIG" apply -input=false -auto-approve "${TFVARS[@]}"
+  pass "Applied"
+
+  # Roll tasks to pull the new :latest (the task-def image tag is unchanged, so
+  # apply alone won't redeploy on subsequent runs).
+  step "Rolling ECS service and waiting for it to stabilize"
+  df_wt_ensure 600 "ECS waits up to 10 min for the service to stabilize"
+  roll_rc=0; df_roll_service "$CLUSTER" "$SERVICE" "$REGION" || roll_rc=$?
+fi
 case "$roll_rc" in
   0) ;;
   1) die "update-service failed" ;;
@@ -121,6 +176,11 @@ case "$roll_rc" in
   *) die "Service did not stabilize — check logs: $LOGS" ;;
 esac
 pass "Service stable"
+if [[ "$IMAGE_PIN" == sha ]]; then
+  df_write_image_pin "$CONFIG" "$TAG_SHA"
+  pass "Pinned git-$SHA in $CONFIG/image.auto.tfvars"
+  [[ -z "$IMAGE" ]] || warn ":latest still names the newest build, not $IMAGE; only an apply without image.auto.tfvars would use it."
+fi
 log "INFO" "Deployed app $SERVICE ($SHA)"
 
 # Verification. A health endpoint proves the process is listening and nothing more:
@@ -136,8 +196,12 @@ if [[ -n "${VERIFY_SCRIPT:-}" ]]; then
   else
     echo ""
     warn "The rollout completed and the new image IS live — this is not a failed deploy,"
-    warn "it is a deploy that succeeded and produced a broken app. Roll back with a"
-    warn "previous git-<sha> tag, or fix forward."
+    warn "it is a deploy that succeeded and produced a broken app. Fix forward, or roll"
+    if [[ "$IMAGE_PIN" == sha ]]; then
+      warn "back with: bin/deploy-app --config $CONFIG --image git-<previous sha>"
+    else
+      warn "back by re-tagging a previous git-<sha> image as latest (or set IMAGE_PIN=sha)."
+    fi
     die "Verification FAILED at $SERVICE_URL"
   fi
   df_wt_live "git-$SHA verified by $VERIFY_SCRIPT"

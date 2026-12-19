@@ -64,7 +64,8 @@ locals {
 
 # ── ECR ───────────────────────────────────────────────
 # The repository lives in the ecr-repository module. These settings reproduce
-# what this module always made: mutable tags (deploys move :latest),
+# what this module always made: mutable tags (deploys move :latest; tag
+# immutability with a `latest` exclusion needs AWS provider 6.x, #64),
 # force_delete so teardown works with images inside, scan on push, keep the
 # last 10 images.
 module "ecr" {
@@ -707,9 +708,10 @@ resource "aws_ecs_service" "app" {
     container_port   = var.container_port
   }
 
-  # New image lands on the same :latest tag; deploys roll via
-  # `aws ecs update-service --force-new-deployment`, so ignore task_definition
-  # churn from out-of-band image pushes is not needed (tag string is stable).
+  # With container_image empty a new image lands on the same :latest tag and
+  # deploys roll via `aws ecs update-service --force-new-deployment` (the tag
+  # string is stable). With it set to a git-<sha> tag (deploy-app's
+  # IMAGE_PIN=sha), each deploy changes the task definition and the apply rolls.
   depends_on = [aws_lb_listener.https, aws_lb_listener_rule.host_forward]
 
   lifecycle {

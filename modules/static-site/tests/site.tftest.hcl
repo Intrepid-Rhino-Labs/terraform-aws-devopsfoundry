@@ -145,3 +145,29 @@ run "allowed_countries_must_be_country_codes" {
 
   expect_failures = [var.allowed_countries]
 }
+
+run "no_function_by_default" {
+  command = plan
+
+  assert {
+    condition     = length(aws_cloudfront_function.directory_index) == 0 && length(one(aws_cloudfront_distribution.site.default_cache_behavior).function_association) == 0
+    error_message = "Without directory_index nothing may run on requests."
+  }
+}
+
+run "directory_index_runs_on_each_viewer_request" {
+  command = plan
+
+  variables {
+    directory_index = true
+  }
+
+  assert {
+    condition     = one(aws_cloudfront_function.directory_index).publish && one(aws_cloudfront_function.directory_index).runtime == "cloudfront-js-2.0"
+    error_message = "The function must be published, or CloudFront can't run it."
+  }
+  assert {
+    condition     = one(one(aws_cloudfront_distribution.site.default_cache_behavior).function_association).event_type == "viewer-request"
+    error_message = "The path must be changed before the cache and S3 see it."
+  }
+}

@@ -53,6 +53,16 @@ data "aws_cloudfront_cache_policy" "caching_optimized" {
   name = "Managed-CachingOptimized"
 }
 
+# directory_index: /about serves about/index.html.
+resource "aws_cloudfront_function" "directory_index" {
+  count   = var.directory_index ? 1 : 0
+  name    = "${var.site_name}-directory-index"
+  comment = "Serves /path as path/index.html for ${var.domain_name}"
+  runtime = "cloudfront-js-2.0"
+  publish = true
+  code    = file("${path.module}/directory-index.js")
+}
+
 resource "aws_cloudfront_distribution" "site" {
   enabled             = true
   is_ipv6_enabled     = true
@@ -75,6 +85,14 @@ resource "aws_cloudfront_distribution" "site" {
     allowed_methods        = ["GET", "HEAD"]
     cached_methods         = ["GET", "HEAD"]
     cache_policy_id        = data.aws_cloudfront_cache_policy.caching_optimized.id
+
+    dynamic "function_association" {
+      for_each = aws_cloudfront_function.directory_index
+      content {
+        event_type   = "viewer-request"
+        function_arn = function_association.value.arn
+      }
+    }
   }
 
   # SPA fallback: serve index.html for client-routed 403/404s.

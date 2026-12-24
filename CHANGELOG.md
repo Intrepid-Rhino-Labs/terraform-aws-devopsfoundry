@@ -3,6 +3,12 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.34.0
+
+- `static-site`: `directory_index = true` serves each prerendered page at its own address: `/about` and `/about/`
+  return `about/index.html`, through a CloudFront function. Before, they returned the home page's HTML, which search
+  engines and link previews then read. Off by default, so upgrading plans no change.
+
 ## v1.33.0
 
 - `deploy-app` can pin the task definition to the `git-<sha>` image instead of `:latest` (#64). With

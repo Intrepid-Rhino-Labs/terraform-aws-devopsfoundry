@@ -45,3 +45,14 @@ variable "allowed_countries" {
     error_message = "allowed_countries takes two-letter upper-case country codes, e.g. [\"US\", \"CA\"]."
   }
 }
+
+variable "directory_index" {
+  description = <<-EOT
+    Serve each prerendered page at its own address: /about and /about/ return
+    about/index.html, through a CloudFront function. A path with no such file
+    still returns the home page. False, the default, asks S3 for exactly the
+    path given, so /about returns the home page's HTML.
+  EOT
+  type        = bool
+  default     = false
+}

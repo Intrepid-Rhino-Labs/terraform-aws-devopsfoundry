@@ -25,6 +25,7 @@ No modules.
 | Name | Type |
 | ---- | ---- |
 | [aws_cloudfront_distribution.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_distribution) | resource |
+| [aws_cloudfront_function.directory_index](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_function) | resource |
 | [aws_cloudfront_origin_access_control.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/cloudfront_origin_access_control) | resource |
 | [aws_s3_bucket.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket) | resource |
 | [aws_s3_bucket_policy.site](https://registry.terraform.io/providers/hashicorp/aws/latest/docs/resources/s3_bucket_policy) | resource |
@@ -42,6 +43,7 @@ No modules.
 | domain\_name | Domain the site serves (also the www. alias source when include\_www) | `string` | n/a | yes |
 | site\_name | Short slug used in resource names (e.g. example-com) | `string` | n/a | yes |
 | allowed\_countries | Serve only viewers in these countries (ISO 3166 alpha-2 codes, e.g. ["US"]);<br/>CloudFront answers everyone else with 403. Empty, the default, serves every<br/>country. Free. CloudFront places viewers by IP, so people on a VPN or<br/>travelling are refused too. | `list(string)` | `[]` | no |
+| directory\_index | Serve each prerendered page at its own address: /about and /about/ return<br/>about/index.html, through a CloudFront function. A path with no such file<br/>still returns the home page. False, the default, asks S3 for exactly the<br/>path given, so /about returns the home page's HTML. | `bool` | `false` | no |
 | include\_www | Also serve www.<domain\_name>. False for a site in a subdomain of an existing zone. | `bool` | `true` | no |
 | price\_class | CloudFront price class | `string` | `"PriceClass_100"` | no |
 

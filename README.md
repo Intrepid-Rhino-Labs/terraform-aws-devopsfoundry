@@ -368,17 +368,17 @@ bin/new-app example.com --subdomain app --existing-zone example.com \
 
 #### Verifying a deploy
 
-Once the service is stable, `deploy-app` requests `health_check_path`. Any answer but
-a 200 **fails the deploy**. It tries three times, 10 and then 30 seconds apart, since
-a new hostname can take a moment to resolve. A 200 there proves only that the process
-is listening. It is worth being precise
+By default `deploy-app` finishes with a `health_check_path` request. An answer the
+app's load balancer wouldn't accept (`health_check_matcher`, 200 unless you set it)
+**fails the deploy**. It tries three times, 10 and then 30 seconds apart, since a new
+hostname can take a moment to resolve. A pass there proves only that the process is
+listening, and `deploy-app` warns so. It is worth being precise
 about how little that covers: a health endpoint stays green over an empty schema,
 a dead database credential, a frontend whose every asset 404s, and an API whose
 routes do not match what the client calls. All four have shipped green.
 
 Set `VERIFY_SCRIPT` in `app.env` to a script in your repo and `deploy-app` runs it
-after the health check, passing the service URL as `$1`. A non-zero exit also
-**fails the deploy**:
+instead, passing the service URL as `$1`. A non-zero exit **fails the deploy**:
 
 ```bash
 # .devopsfoundry/app.env
@@ -441,7 +441,7 @@ WATCHTOWER_SETTLE_TIMEOUT=600      # seconds to wait for settled (default twice 
   deploys without a window rather than take over the other one.
 - `deploy-app` and `rotate-secret` extend the window before rolling the service when less than 10 minutes are left,
   since ECS can take that long to stabilize. `deploy` waits for the CloudFront invalidation to complete.
-- As soon as the new version is up and checked (the health check answered 200 and any `VERIFY_SCRIPT` passed; for
+- As soon as the new version is up and checked (`VERIFY_SCRIPT` or the health check passed; for
   `deploy`, the CloudFront invalidation completed; for `rotate-secret`, the rotation finished), the script tells
   Watchtower it is `live`. Clients waiting on the window with `wait?until=live` carry on then, not after the
   settle. The window stays open, so alerts are still held. Watchtower before v0.21.0 doesn't take `live`; the

@@ -75,9 +75,9 @@ said yes in this conversation. Reading is always fine: `bin/preflight`, `bin/ema
    `.devopsfoundry/`, but not `.terraform/`, plan files or `image.auto.tfvars` (deploy-app's record of the running
    image).
 5. **Deploy**, after approval: `$DOF/bin/deploy-app --config <app repo>/.devopsfoundry`. It checks the secrets,
-   builds, pushes, applies, rolls the service, waits, requests the health path, and runs `VERIFY_SCRIPT`. If ECS rolls
-   the deployment back (the circuit breaker), it fails and says so: the previous version is still serving. If the
-   health path doesn't answer 200 or `VERIFY_SCRIPT` fails, it fails too, but the new version is live.
+   builds, pushes, applies, rolls the service, waits, and runs `VERIFY_SCRIPT`, or requests the health path when
+   there is none. If ECS rolls the deployment back (the circuit breaker), it fails and says so: the previous version
+   is still serving. If that last check fails, the deploy fails too, but the new version is live.
    With `WATCHTOWER_URL` set it also opens a Watchtower deployment window, marks it live once the new version
    passes its checks (clients waiting until live carry on then), and waits for the app to settle before closing it;
    a Watchtower warning never fails the deploy (README, "Deployment windows (Watchtower)").

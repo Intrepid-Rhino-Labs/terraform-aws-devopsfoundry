@@ -195,27 +195,11 @@ fail_live() {
   die "$1"
 }
 
-# A new hostname can take a moment to resolve, so the health check gets three tries.
-step "Health check"
-HEALTH_URL="${SERVICE_URL}${HEALTH_PATH}"
-for delay in ${DF_RETRY_DELAYS:-10 30} ""; do
-  CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$HEALTH_URL") || CODE=000
-  case "$CODE" in
-    200) break ;;
-    000) ANSWER="gave no answer (DNS may still be propagating)" ;;
-    *)   ANSWER="answered $CODE, not 200" ;;
-  esac
-  [[ -n "$delay" ]] || fail_live "Health check failed: $HEALTH_URL $ANSWER"
-  warn "$HEALTH_URL $ANSWER; trying again in ${delay}s"
-  sleep "$delay"
-done
-pass "Health: 200"
-
 # Verification. A health endpoint proves the process is listening and nothing more:
 # it stays green over an empty schema, a dead database credential, a frontend whose
 # every asset 404s, and an API whose routes do not match what the client calls. All
 # four of those shipped green. Apps that set VERIFY_SCRIPT in app.env get a real
-# behavioural assertion as well, and a failure here fails the deploy.
+# behavioural assertion instead, and a failure here fails the deploy.
 if [[ -n "${VERIFY_SCRIPT:-}" ]]; then
   step "Verifying deployment ($VERIFY_SCRIPT)"
   [[ -f "$REPO_ROOT/$VERIFY_SCRIPT" ]] || die "VERIFY_SCRIPT not found: $REPO_ROOT/$VERIFY_SCRIPT"
@@ -223,9 +207,23 @@ if [[ -n "${VERIFY_SCRIPT:-}" ]]; then
   pass "Verification passed"
   df_wt_live "git-$SHA verified by $VERIFY_SCRIPT"
 else
+  # A new hostname can take a moment to resolve, so the health check gets three tries.
+  step "Health check"
+  HEALTH_URL="${SERVICE_URL}${HEALTH_PATH}"
+  MATCHER="$(df_health_matcher "$CONFIG")"
+  for delay in ${DF_RETRY_DELAYS:-10 30} ""; do
+    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$HEALTH_URL") || CODE=000
+    if [[ "$CODE" == 200 ]] || df_matcher_accepts "$MATCHER" "$CODE"; then break; fi
+    ANSWER="answered $CODE, not $MATCHER"
+    [[ "$CODE" != 000 ]] || ANSWER="gave no answer (DNS may still be propagating)"
+    [[ -n "$delay" ]] || fail_live "Health check failed: $HEALTH_URL $ANSWER"
+    warn "$HEALTH_URL $ANSWER; trying again in ${delay}s"
+    sleep "$delay"
+  done
+  pass "Health: $CODE"
   warn "Only $HEALTH_PATH was checked. That proves the process is listening, not that"
   warn "the app works. Set VERIFY_SCRIPT in app.env to assert real behaviour."
-  df_wt_live "git-$SHA answers 200 at $HEALTH_PATH"
+  df_wt_live "git-$SHA answers $CODE at $HEALTH_PATH"
 fi
 
 df_wt_wait_settled

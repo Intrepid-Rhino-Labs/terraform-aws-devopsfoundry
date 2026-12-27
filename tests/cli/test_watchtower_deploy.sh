@@ -14,7 +14,8 @@ export DF_WT_POLL_SECONDS=0
 #   settled-in      seconds from now to the deadline /settled reports (default 3600)
 #   unsettled       how many polls answer settled: false (default 0)
 #   unreachable     every API call fails as curl does when it can't connect
-# Other URLs (the health check) answer 200. stdin, where the token goes, is kept in curl-stdin.
+#   health          the status any other URL (the health check) answers (default 200)
+# stdin, where the token goes, is kept in curl-stdin.
 wt_stub() {
   stub curl "
 url='' method='' out='' w='' cfg=''
@@ -29,7 +30,7 @@ while [[ \$# -gt 0 ]]; do
     *) url=\"\$1\"; shift ;;
   esac
 done
-if [[ \"\$url\" != *'/api/v1/deployments'* ]]; then [[ -z \"\$w\" ]] || printf 200; exit 0; fi
+if [[ \"\$url\" != *'/api/v1/deployments'* ]]; then [[ -z \"\$w\" ]] || cat '$TMP/health' 2>/dev/null || printf 200; exit 0; fi
 [[ \"\$cfg\" != - ]] || cat >> '$TMP/curl-stdin'
 if [[ -f '$TMP/unreachable' ]]; then echo 'curl: (7) Failed to connect to watch.example.com port 443' >&2; printf 000; exit 7; fi
 val() { cat \"$TMP/\$1\" 2>/dev/null || echo \"\$2\"; }
@@ -169,6 +170,15 @@ t_a_die_closes_the_window_as_failed_with_the_error() {
   assert_called '"outcome":"failed","note":"docker build failed"'
   assert_not_called "$SETTLED"
   no_token_in_argv
+}
+
+t_a_failed_health_check_closes_the_window_as_failed() {
+  wt_app "$WT_ENV"
+  printf 503 > "$TMP/health"
+  deploy_app && fail "a failed health check must fail the deploy"
+  assert_count "$DONE" 1
+  assert_called '"outcome":"failed","note":"Health check failed: '
+  assert_not_called "$LIVE"
 }
 
 t_an_ecs_rollback_closes_the_window_as_rolled_back() {

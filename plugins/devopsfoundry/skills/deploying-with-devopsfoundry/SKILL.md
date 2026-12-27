@@ -74,9 +74,12 @@ said yes in this conversation. Reading is always fine: `bin/preflight`, `bin/ema
    env, secrets) and `.devopsfoundry/app.env` (DOCKERFILE, DOCKER_CONTEXT, VERIFY_SCRIPT, IMAGE_PIN). Commit
    `.devopsfoundry/`, but not `.terraform/`, plan files or `image.auto.tfvars` (deploy-app's record of the running
    image).
-5. **Deploy**, after approval: `$DOF/bin/deploy-app --config <app repo>/.devopsfoundry`. It checks the secrets,
-   builds, pushes, applies, rolls the service, waits, and runs `VERIFY_SCRIPT`. If ECS rolls the deployment back
-   (the circuit breaker), it fails and says so: the previous version is still serving. With `WATCHTOWER_URL` set
+5. **Deploy**: `$DOF/bin/deploy-app --config <app repo>/.devopsfoundry`. It checks the secrets, shows Terraform's
+   plan and asks. In a shell with no terminal it stops there with nothing changed: show the person that plan, and
+   after their yes run it again with `--yes`. That run plans again after the build and applies the new plan without
+   asking, so read the plan it prints and say if it differs from the one they approved.
+   Then it builds, pushes, applies, rolls the service, waits, and runs `VERIFY_SCRIPT`. If ECS rolls the deployment
+   back (the circuit breaker), it fails and says so: the previous version is still serving. With `WATCHTOWER_URL` set
    it also opens a Watchtower deployment window, marks it live once the new version passes its checks (clients
    waiting until live carry on then), and waits for the app to settle before closing it; a Watchtower
    warning never fails the deploy (README, "Deployment windows (Watchtower)").

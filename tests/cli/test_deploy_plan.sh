@@ -41,6 +41,7 @@ esac; exit 0"
   stub aws "case \"\$*\" in
   *'ecs update-service'*) echo ecs-svc/new ;;
   *'ecs describe-services'*) printf '%s\t%s\n' ecs-svc/new COMPLETED ;;
+  *'ecs describe-task-definition'*) echo $ECR:git-abc1234 ;;
 esac; exit 0"
 }
 another_deploy_lands_during_the_build() { stub docker "case \"\$1\" in build) echo 2 > '$TMP/state' ;; esac; exit 0"; }
@@ -116,10 +117,13 @@ t_yes_flag_deploys_when_another_deploy_lands_during_the_build() {
   assert_contains "$OUT" "Plan $(cat "$TMP/applied"):"
 }
 
-t_the_plan_names_the_image_the_deploy_pushes() {
+t_with_image_pin_sha_the_approved_plan_names_the_image() {
   plan_app 'IMAGE_PIN="sha"'
-  answer $'n\n'
+  answer $'y\n'
+  [[ "$RC" == 0 ]] || fail "deploy must succeed: $OUT"
+  assert_contains "$OUT" "Plan 1:"
   assert_called "^terraform .* plan .*-var container_image=$ECR:git-abc1234( |$)"
+  [[ "$(cat "$TMP/applied")" == 1 ]] || fail "applied plan $(cat "$TMP/applied"), not the one shown"
 }
 
 # A saved plan holds secret values.

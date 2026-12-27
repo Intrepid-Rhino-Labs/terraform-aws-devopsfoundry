@@ -4,6 +4,11 @@
 #
 # Usage: bin/deploy-app --config <dir> [--image git-<sha>] [--yes]
 #
+# Shows Terraform's plan and asks before it builds, pushes or applies. A yes
+# applies exactly that plan. --yes asks nothing: it builds and pushes, then plans,
+# prints the plan and applies it. Without --yes and with nobody to answer, it
+# shows the plan, changes nothing and exits 1.
+#
 # With IMAGE_PIN=sha in app.env the task definition names the git-<sha> image
 # (kept in <config>/image.auto.tfvars), so a rollback is `--image git-<old sha>`:
 # no build, no re-tagging. Without it, tasks pull :latest as before.
@@ -89,6 +94,7 @@ if [[ -z "$IMAGE" && "$SHA" != manual ]] && df_git_dirty "$REPO_ROOT"; then
   SHA="$SHA-dirty"
 fi
 TAG_SHA="$ECR_URL:git-$SHA"; TAG_LATEST="$ECR_URL:latest"
+if [[ "$IMAGE_PIN" == sha ]]; then TFVARS+=(-var "container_image=$TAG_SHA"); fi
 
 # manage_nameservers = false with the Namecheap record still in state would make
 # this deploy's apply DELETE the domain's delegation. bin/release-nameservers
@@ -113,17 +119,33 @@ if [[ -n "$IMAGE" ]]; then
   aws ecr describe-images --repository-name "${ECR_URL#*/}" --image-ids imageTag="$IMAGE" \
     --region "$REGION" >/dev/null 2>&1 || die "No image tagged $IMAGE in ${ECR_URL#*/} (it may have expired: the repository keeps the newest images)"
   pass "Found $IMAGE"
-  PROMPT="Deploy the existing image $IMAGE to $SERVICE_URL (no build)?"
+  PROMPT="Apply this plan and roll $SERVICE to the existing image $IMAGE at $SERVICE_URL (no build)?"
 else
   [[ -f "$REPO_ROOT/$DOCKERFILE" ]] || die "Dockerfile not found: $REPO_ROOT/$DOCKERFILE (set DOCKERFILE in app.env)"
-  PROMPT="Build + deploy $SHA to $SERVICE_URL?"
-fi
-if [[ "$YES" != true ]]; then
-  read -r -p "$PROMPT (y/N) " c; [[ "$c" == [yY] ]] || { echo "Aborted."; exit 0; }
+  PROMPT="Build and push git-$SHA and latest, apply this plan and roll $SERVICE at $SERVICE_URL?"
 fi
 
-# A Watchtower deployment window (optional, lib/watchtower.sh), closed as failed on any exit before done.
-trap 'df_wt_on_exit $?' EXIT
+WORK="$(mktemp -d)"   # the plan holds secret values; keep it out of the app root
+# A Watchtower deployment window, if one is open, closes as failed on any exit before done.
+trap 'rc=$?; rm -rf "$WORK"; df_wt_on_exit $rc' EXIT
+PLAN="$WORK/deploy.tfplan"
+
+# Prints the plan and saves it for the apply. TF_IN_AUTOMATION drops Terraform's
+# closing advice to apply the file by hand: it is deleted when this script ends.
+plan_changes() {
+  step "terraform plan"
+  TF_IN_AUTOMATION=1 df_tf_at "$CONFIG" plan -input=false -out="$PLAN" "${TFVARS[@]}" \
+    || die "terraform plan failed, so nothing was applied"
+}
+
+if [[ "$YES" != true ]]; then
+  plan_changes
+  read -r -p "$PROMPT (y/N) " c \
+    || die "No answer, so nothing was built, pushed or applied. Once a person has approved this plan, --yes deploys without asking."
+  [[ "$c" == [yY] ]] || { echo "Aborted."; exit 0; }
+fi
+
+# A Watchtower deployment window (optional, lib/watchtower.sh).
 APP_NAME="$(df_tfvar "$CONFIG/app.tfvars" name)"
 df_wt_start deploy-app "${APP_NAME:-$SERVICE}" "Deploy git-$SHA to $SERVICE_URL" "git-$SHA"
 
@@ -143,6 +165,10 @@ if [[ -z "$IMAGE" ]]; then
 fi
 
 LOGS="$(df_tf_at "$CONFIG" output -raw log_group 2>/dev/null || echo "the service's log group")"
+# Nobody approves a plan under --yes, so make it as late as possible: a plan made
+# before the build goes stale when another deploy of the app lands during it.
+if [[ "$YES" == true ]]; then plan_changes; fi
+APPLY_FAILED="terraform apply failed. If the plan went stale during the build, run deploy-app again for a new one."
 if [[ "$IMAGE_PIN" == sha ]]; then
   # The apply registers a task definition naming git-<sha> and rolls the
   # service to it. image.auto.tfvars is rewritten only once that deployment is
@@ -150,8 +176,8 @@ if [[ "$IMAGE_PIN" == sha ]]; then
   BEFORE="$(df_primary_deployment "$CLUSTER" "$SERVICE" "$REGION" | awk '{print $1}')"
   step "terraform apply (task definition -> git-$SHA, desired_count + infra)"
   df_wt_ensure 900 "the apply rolls the service; ECS waits up to 10 min for it to stabilize"
-  df_tf_at "$CONFIG" apply -input=false -auto-approve "${TFVARS[@]}" -var "container_image=$TAG_SHA" \
-    || die "terraform apply failed. If it failed waiting for the service, check its tasks' logs: $LOGS"
+  df_tf_at "$CONFIG" apply -input=false "$PLAN" \
+    || die "$APPLY_FAILED If it failed waiting for the service, check its tasks' logs: $LOGS"
   pass "Applied"
   step "Waiting for the service to run git-$SHA"
   roll_rc=0; df_await_pinned_rollout "$CLUSTER" "$SERVICE" "$REGION" "$BEFORE" "$TAG_SHA" || roll_rc=$?
@@ -159,7 +185,7 @@ else
   # Apply brings desired_count to its configured value (first deploy scales 0->N,
   # now that an image exists). No-op on subsequent deploys.
   step "terraform apply (sync desired_count + infra)"
-  df_tf_at "$CONFIG" apply -input=false -auto-approve "${TFVARS[@]}"
+  df_tf_at "$CONFIG" apply -input=false "$PLAN" || die "$APPLY_FAILED"
   pass "Applied"
 
   # Roll tasks to pull the new :latest (the task-def image tag is unchanged, so

@@ -30,7 +30,8 @@ Show what will change, and wait for a yes. That covers:
 - Any `terraform apply` or `destroy` you run yourself, and any AWS call that creates, changes or deletes something.
 
 The scripts already show each plan and ask before applying it. Don't pass `--yes` to skip that unless the person
-has seen the plan and said yes in this conversation. Reading is always fine: `bin/preflight`, `bin/email-status`
+has seen the plan and said yes in this conversation. In a shell with no terminal, `bin/deploy-app` without `--yes`
+shows its plan and stops with nothing changed, so run that first. Reading is always fine: `bin/preflight`, `bin/email-status`
 without `--request-production`, `terraform plan`, `terraform output`, and `describe` or `list` calls.
 
 ### Secrets

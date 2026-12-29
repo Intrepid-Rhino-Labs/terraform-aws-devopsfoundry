@@ -62,7 +62,8 @@ THE WORKFLOW
    It shows Terraform's plan and asks before it changes anything. With no terminal to answer in, it stops after the
    plan: show me the plan, and add --yes only after I approve it.
    It checks the secrets, builds, pushes, applies, rolls the service, waits until it's stable, and runs
-   VERIFY_SCRIPT.
+   VERIFY_SCRIPT, or requests the health path when there is none. If that check fails, the deploy fails with the
+   new version live.
 5. Email: SES starts in the sandbox, where mail only reaches verified addresses. Check with
      <DEVOPSFOUNDRY_DIR>/bin/email-status --config <THIS_REPO>/.devopsfoundry
    and tell me what it reports. Requesting production access is my decision.

@@ -3,6 +3,18 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.36.0
+
+- `preflight --json` prints one JSON object with every check, for a program to read. Each check has a name, a state
+  (`pass`, `note`, `warn` or `fail`) and what a person would have read. `ok` is false and the exit code is 1 when one
+  fails, as before. It works without `jq`, since a missing `jq` is one of the things it reports. The first program to
+  read it is `gomoe check`, from gomoe-cli.
+- `preflight` carries on when there's no `backend.tfvars`. It used to stop there, so the Namecheap checks never ran. The
+  missing file still counts as a failed hard check, and the exit code is still 1.
+- `preflight` saves nothing. The scripts used to make `logs/` as soon as one started. Now it's made with the first line
+  that's logged. `preflight` also tells Terraform not to look for a newer version, which saved a file in the home folder.
+  No module changes, so upgrading plans no change.
+
 ## v1.35.0
 
 - `deploy-app` shows Terraform's plan before it asks, and applies exactly that plan. It used to ask first and then run

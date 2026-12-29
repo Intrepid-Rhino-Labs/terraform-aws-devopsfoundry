@@ -9,7 +9,6 @@
 DF_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 DF_LOG_DIR="$DF_ROOT/logs"
 DF_LOG_FILE="$DF_LOG_DIR/devopsfoundry.log"
-mkdir -p "$DF_LOG_DIR"
 
 GREEN='\033[0;32m'; RED='\033[0;31m'; YELLOW='\033[1;33m'; BLUE='\033[0;34m'; NC='\033[0m'
 
@@ -22,6 +21,7 @@ log() {
   local level="$1" msg="$2" ts account
   ts=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
   account=$(aws sts get-caller-identity --query Account --output text 2>/dev/null || echo "unknown")
+  mkdir -p "$DF_LOG_DIR"
   echo "$ts | ${DF_SCRIPT_NAME:-devopsfoundry} | $level | account=$account | $msg" >> "$DF_LOG_FILE"
 }
 
@@ -222,8 +222,7 @@ df_ses_report() {
     PRODUCTION) pass "SES in $1: production access, so mail reaches any address" ;;
     PENDING)    info "SES in $1: sandbox, with a production access review pending (AWS replies within a day or so)" ;;
     DENIED)     warn "SES in $1: sandbox; production access was denied. Reply in the AWS Support case it opened." ;;
-    SANDBOX)    warn "SES in $1: sandbox, so mail only reaches verified addresses. To request production access:"
-                echo "    bin/email-status --region $1 --request-production --website-url https://<your site> --use-case \"<what you send>\"" ;;
+    SANDBOX)    warn "SES in $1: sandbox, so mail only reaches verified addresses. To request production access:\n    bin/email-status --region $1 --request-production --website-url https://<your site> --use-case \"<what you send>\"" ;;
     *)          warn "SES in $1: could not read the account status (aws sesv2 get-account)" ;;
   esac
 }

@@ -1,28 +1,58 @@
 #!/usr/bin/env bash
 # preflight — verify the local toolchain + AWS + Namecheap prerequisites.
 #
-# Usage: bin/preflight [--config <dir>] [--existing-zone]
+# Usage: bin/preflight [--config <dir>] [--existing-zone] [--json]
 #   --config checks the state backend that root uses (its backend.tfvars, else
 #     this checkout's).
 #   --existing-zone skips the Namecheap checks, for new-site --existing-zone,
 #     which never calls Namecheap.
+#   --json prints one JSON object and nothing else, for a program to read:
+#     {"ok":false,"account":"111111111111","checks":[{"check":"jq","state":"fail","say":"jq missing"}]}
+#     A state is pass, note, warn or fail. One fail makes ok false and the exit
+#     code 1. account is null when nobody is signed in.
 set -euo pipefail
 DF_SCRIPT_NAME="preflight"
 source "$(cd "$(dirname "$0")/.." && pwd)/lib/common.sh"
 df_load_env
 
-CONFIG=""; EXISTING_ZONE=false
+CONFIG=""; EXISTING_ZONE=false; JSON=false
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --config)        CONFIG="$2"; shift 2 ;;
     --existing-zone) EXISTING_ZONE=true; shift ;;
-    *)               die "Unknown arg: $1 (usage: bin/preflight [--config <dir>] [--existing-zone])" ;;
+    --json)          JSON=true; shift ;;
+    *)               die "Unknown arg: $1 (usage: bin/preflight [--config <dir>] [--existing-zone] [--json])" ;;
   esac
 done
 
 # Optional: set DF_EXPECTED_AWS_ACCOUNT in .env to catch the wrong AWS_PROFILE.
 EXPECTED_ACCOUNT="${DF_EXPECTED_AWS_ACCOUNT:-}"
 fails=0
+# Terraform saves a file in the home folder when it looks for a newer version.
+export CHECKPOINT_DISABLE=1
+
+# ── What each line becomes ─────────────────────────────
+# hard is a check that must pass, and detail a line below another. With --json
+# they, and pass, info and warn here and in lib/common.sh, add to one list
+# instead, and stdout stays shut until the end. No jq, since it can be missing.
+CHECK=""; ENTRIES=""
+hard()   { warn "$1"; fails=$((fails + 1)); }
+detail() { echo "  $1"; }
+if $JSON; then
+  json_text() {
+    local s
+    s="$(printf '%b' "$1" | tr '\t\r' '  ' | tr -d '\000-\011\013-\037\177')"
+    s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"
+    printf '"%s"' "$s"
+  }
+  entry()  { ENTRIES="$ENTRIES${ENTRIES:+,}{\"check\":\"$CHECK\",\"state\":\"$1\",\"say\":$(json_text "$2")}"; }
+  pass()   { entry pass "$1"; }
+  info()   { entry note "$1"; }
+  warn()   { entry warn "$1"; }
+  detail() { entry note "$1"; }
+  hard()   { entry fail "$1"; fails=$((fails + 1)); }
+  exec 3>&1 >/dev/null
+fi
 
 echo ""
 echo "DevOpsFoundry — Preflight"
@@ -30,15 +60,18 @@ echo "────────────────────────�
 
 # ── Tooling ────────────────────────────────────────────
 for tool in aws terraform jq dig curl git; do
+  CHECK="$tool"
   if command -v "$tool" &>/dev/null; then pass "$tool installed"
-  else warn "$tool missing"; fails=$((fails + 1)); fi
+  else hard "$tool missing"; fi
 done
-echo "  terraform: $(terraform version -json 2>/dev/null | jq -r .terraform_version 2>/dev/null || terraform version | head -1)"
+CHECK=terraform
+detail "terraform: $(terraform version -json 2>/dev/null | jq -r .terraform_version 2>/dev/null || terraform version | head -1)"
 
 # ── AWS ────────────────────────────────────────────────
 # An expired sign-in (aws login, IAM Identity Center) and missing credentials
 # need different fixes, so say which it is (#58).
 PROFILE="${AWS_PROFILE:-default}"
+CHECK=sign-in
 if STS_ERR="$(aws sts get-caller-identity --query Account --output text 2>&1)"; then
   ACCT="$STS_ERR"
   if [[ -z "$EXPECTED_ACCOUNT" || "$ACCT" == "$EXPECTED_ACCOUNT" ]]; then pass "AWS account: $ACCT"
@@ -57,22 +90,23 @@ else
     # ExpiredToken(Exception), "token ... is expired", "Token has expired", and an
     # SSO token that can't be refreshed.
     *[Ee]xpired*|*"Error when retrieving token from sso"*)
-      warn "AWS sign-in for profile $PROFILE has expired. Run: aws login --profile $PROFILE (or aws sso login --profile $PROFILE for IAM Identity Center)" ;;
+      hard "AWS sign-in for profile $PROFILE has expired. Run: aws login --profile $PROFILE (or aws sso login --profile $PROFILE for IAM Identity Center)" ;;
     *"Unable to locate credentials"*|*"could not be found"*)
-      warn "No AWS credentials for profile $PROFILE. Sign in: aws login --profile $PROFILE (or aws configure sso), and set AWS_PROFILE in .env" ;;
+      hard "No AWS credentials for profile $PROFILE. Sign in: aws login --profile $PROFILE (or aws configure sso), and set AWS_PROFILE in .env" ;;
     *)
-      warn "AWS rejected the credentials for profile $PROFILE: $(head -1 <<<"$STS_ERR" | sed 's/^[[:space:]]*//')" ;;
+      hard "AWS rejected the credentials for profile $PROFILE: $(head -1 <<<"$STS_ERR" | sed 's/^[[:space:]]*//')" ;;
   esac
-  fails=$((fails + 1))
 fi
 
 # ── SES (informational: only apps with --enable-email send mail) ──
 SES_REGION="${AWS_REGION:-${AWS_DEFAULT_REGION:-$(aws configure get region 2>/dev/null || true)}}"
+CHECK=email
 if [[ -n "$SES_REGION" ]] && [[ -n "${ACCT:-}" ]]; then
   df_ses_report "$SES_REGION" "$(df_ses_account_status "$SES_REGION")"
 fi
 
 # ── Secret age (informational: bin/rotate-secret rotates them) ──
+CHECK=secret-age
 if [[ -n "$SES_REGION" ]] && [[ -n "${ACCT:-}" ]]; then
   df_secret_age_report "$SES_REGION"
 fi
@@ -80,15 +114,20 @@ fi
 # ── State backend reachability ─────────────────────────
 BACKEND_FILE="$DF_ROOT/backend.tfvars"
 [[ -z "$CONFIG" ]] || BACKEND_FILE="$(df_app_backend_file "$CONFIG")"
-[[ -f "$BACKEND_FILE" ]] || die "No backend.tfvars. Copy backend.tfvars.example to backend.tfvars${CONFIG:+ (here, or in $CONFIG)} and fill in your state bucket."
-BACKEND_BUCKET=$(awk -F'"' '/^[[:space:]]*bucket[[:space:]]*=/{print $2}' "$BACKEND_FILE")
-if aws s3api head-bucket --bucket "$BACKEND_BUCKET" &>/dev/null; then
-  pass "State bucket reachable: $BACKEND_BUCKET"
+CHECK=state-bucket
+if [[ ! -f "$BACKEND_FILE" ]]; then
+  hard "No backend.tfvars. Copy backend.tfvars.example to backend.tfvars${CONFIG:+ (here, or in $CONFIG)} and fill in your state bucket."
 else
-  warn "State bucket not reachable: $BACKEND_BUCKET"; fails=$((fails + 1))
+  BACKEND_BUCKET=$(awk -F'"' '/^[[:space:]]*bucket[[:space:]]*=/{print $2}' "$BACKEND_FILE")
+  if aws s3api head-bucket --bucket "$BACKEND_BUCKET" &>/dev/null; then
+    pass "State bucket reachable: $BACKEND_BUCKET"
+  else
+    hard "State bucket not reachable: $BACKEND_BUCKET"
+  fi
 fi
 
 # ── Namecheap ──────────────────────────────────────────
+CHECK=namecheap
 if $EXISTING_ZONE; then
   info "Namecheap not checked: an existing zone (--existing-zone) never calls it"
 elif df_gateway_on; then
@@ -127,11 +166,20 @@ if [[ -n "${NAMECHEAP_GATEWAY:-}" ]] && ! $EXISTING_ZONE; then
   gw_out="$(printf '%s' "$gw_out" | sed $'s/\033\\[[0-9;]*m//g; s/^[✓✗] //')"
   if $gw_ok; then
     pass "Namecheap gateway: $gw_out"
+  # The scripts depend on it unless NAMECHEAP_DIRECT=1.
+  elif df_gateway_on; then
+    hard "Namecheap gateway $NAMECHEAP_GATEWAY: $gw_out"
   else
     warn "Namecheap gateway $NAMECHEAP_GATEWAY: $gw_out"
-    # The scripts depend on it unless NAMECHEAP_DIRECT=1.
-    df_gateway_on && fails=$((fails + 1))
   fi
+fi
+
+if $JSON; then
+  ok=true; [[ "$fails" -eq 0 ]] || ok=false
+  account=null; [[ -z "$ACCT" ]] || account="$(json_text "$ACCT")"
+  printf '{"ok":%s,"account":%s,"checks":[%s]}\n' "$ok" "$account" "$ENTRIES" >&3
+  $ok || exit 1
+  exit 0
 fi
 
 echo "─────────────────────────────────────"

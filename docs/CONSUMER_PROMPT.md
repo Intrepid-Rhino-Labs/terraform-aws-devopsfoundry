@@ -57,8 +57,10 @@ THE WORKFLOW
    and paste the ARN line it prints into app.tfvars `secrets`. Never type, echo or log a secret value yourself.
 3. Edit .devopsfoundry/app.tfvars (container_port, health_check_path, cpu, memory, desired_count, env, secrets) and
    .devopsfoundry/app.env (DOCKERFILE, DOCKER_CONTEXT, VERIFY_SCRIPT). Commit .devopsfoundry/, but not .terraform/.
-4. Deploy, after I approve:
+4. Deploy:
      <DEVOPSFOUNDRY_DIR>/bin/deploy-app --config <THIS_REPO>/.devopsfoundry
+   It shows Terraform's plan and asks before it changes anything. With no terminal to answer in, it stops after the
+   plan: show me the plan, and add --yes only after I approve it.
    It checks the secrets, builds, pushes, applies, rolls the service, waits until it's stable, and runs
    VERIFY_SCRIPT, or requests the health path when there is none. If that check fails, the deploy fails with the
    new version live.

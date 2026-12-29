@@ -57,7 +57,7 @@ t_image_pin_sha_applies_the_git_sha_image_and_pins_it() {
   ecs_after_apply ecs-svc/new COMPLETED "$ECR:git-abc1234"
   run_deploy
   [[ "$RC" == 0 ]] || fail "deploy must succeed: $OUT"
-  assert_called "^terraform .*apply .*-var container_image=$ECR:git-abc1234"
+  assert_called "^terraform .* plan .*-var container_image=$ECR:git-abc1234"
   assert_before "docker push $ECR:git-abc1234" "^terraform .*apply"
   assert_not_called "force-new-deployment"
   grep -qxF "container_image = \"$ECR:git-abc1234\"" "$APP/image.auto.tfvars" || fail "pin not written: $(cat "$APP/image.auto.tfvars" 2>&1)"
@@ -90,7 +90,7 @@ t_image_deploys_an_existing_image_without_building() {
   [[ "$RC" == 0 ]] || fail "deploy must succeed: $OUT"
   assert_called "^aws ecr describe-images --repository-name demo --image-ids imageTag=git-0ld0000"
   assert_not_called "^docker"
-  assert_called "^terraform .*apply .*-var container_image=$ECR:git-0ld0000"
+  assert_called "^terraform .* plan .*-var container_image=$ECR:git-0ld0000"
   grep -qF "git-0ld0000" "$APP/image.auto.tfvars" || fail "pin not written"
 }
 

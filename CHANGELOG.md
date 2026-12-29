@@ -3,6 +3,20 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.35.0
+
+- `deploy-app` shows Terraform's plan before it asks, and applies exactly that plan. It used to ask first and then run
+  `terraform apply -auto-approve`, so nobody saw what a deploy would change until it was changing. The question now
+  names everything a yes covers: the image it builds and pushes, the plan, and the service it rolls. If the state
+  changes during the build, Terraform refuses the plan and nothing is applied; run `deploy-app` again for a new one.
+- `deploy-app --yes` still asks nothing and still plans after the build, so overlapping CI deploys work as before. It
+  prints the plan and applies the one it printed.
+- `deploy-app` without `--yes` and with nobody to answer prints the plan, changes nothing, says so and exits 1. It
+  used to exit 1 with no message.
+- Terraform 1.10.0 and 1.10.1 can't apply a saved plan next to an `image.auto.tfvars` that names an older image
+  ([hashicorp/terraform#36180](https://github.com/hashicorp/terraform/issues/36180)), so an `IMAGE_PIN="sha"` root
+  needs 1.10.2 or later there. Earlier minor versions aren't affected. No module changes, so upgrading plans no change.
+
 ## v1.34.1
 
 - `deploy-app` fails when the health check fails. It used to warn, print "Deployed", exit 0 and close the Watchtower

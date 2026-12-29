@@ -26,8 +26,8 @@ or straight from git, over HTTPS or SSH, pinned to a release tag (the newest is 
 [Releases page](https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry/releases)):
 
 ```hcl
-source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.34.1"
-source = "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.34.1"
+source = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.35.0"
+source = "git::ssh://git@github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry//modules/object-store?ref=v1.35.0"
 ```
 
 Each module's README lists its inputs and outputs, and the building blocks have a runnable example under
@@ -94,7 +94,7 @@ anything else. (Sites can still live in this checkout's gitignored
 | `bin/deploy --config <dir>` | Build, sync to S3, invalidate CloudFront. Files with a content hash in their name are cached for a year, HTML never, everything else is revalidated on each request |
 | `bin/destroy-site --config <dir>` | Tear down; reverts nameservers to Namecheap default (in an existing zone, removes only the site's records) |
 | `bin/new-app <domain> --config <dir>` | Zone + NS + ACM + VPC + Fargate stack at `desired_count = 0`; shows each phase's plan and asks before applying it (`--yes` skips, `--plan-only` applies nothing) |
-| `bin/deploy-app --config <dir>` | Build image → ECR → apply → roll service → verify |
+| `bin/deploy-app --config <dir>` | Show the plan and ask, then build image → ECR → apply that plan → roll service → verify (`--yes` skips the question) |
 | `bin/put-secret <name> --env ENV_NAME` | Store an app secret from a hidden prompt or stdin (never argv or history), tagged with its app, optionally under your own KMS key (`--kms-key`); prints the `app.tfvars` line |
 | `bin/email-status [--config <dir>]` | Whether SES in the app's region can send to anyone yet (or is in the sandbox), whether the app's domain is verified (DKIM, MAIL FROM), and the DMARC report record to add; `--request-production` asks AWS for production access, once the domain is ready |
 | `bin/rotate-secret --config <dir> redis\|smtp` | Rotate the app's Redis auth token or SMTP password with no failed requests: publish a new one while the old still works, roll the service, retire the old one; `bin/preflight` warns once one is over 90 days old |
@@ -141,7 +141,7 @@ reset the domain to Namecheap's default DNS.
 
    ```hcl
    module "namecheap_gateway" {
-     source     = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.34.1"
+     source     = "git::https://github.com/Intrepid-Rhino-Labs/terraform-aws-devopsfoundry.git//modules/namecheap-gateway?ref=v1.35.0"
      subnet_ids = ["subnet-private-a", "subnet-private-b"] # routed through the NAT
      client_ip  = "203.0.113.10"                           # the NAT's Elastic IP
      api_user   = "your_namecheap_username"
@@ -161,7 +161,7 @@ to Namecheap's default DNS. The function costs nothing at rest; the NAT is whate
 
 ```bash
 bin/preflight                                   # check toolchain + AWS + Namecheap + IP whitelist
-bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.34.1 --build-dir dist
+bin/new-site example.com --config ../MySite/.devopsfoundry --module-ref v1.35.0 --build-dir dist
                                                 # scaffold + two-phase provision
 bin/deploy --config ../MySite/.devopsfoundry    # build (optional) + sync + invalidate
 bin/destroy-site --config ../MySite/.devopsfoundry   # tear down; reverts NS to default
@@ -208,9 +208,9 @@ no Namecheap settings (`bin/preflight --existing-zone` skips those checks).
 
 ```bash
 bin/new-site example.com --existing-zone example.com \
-  --config ../MySite/.devopsfoundry --module-ref v1.34.1 --build-dir dist        # apex and www
+  --config ../MySite/.devopsfoundry --module-ref v1.35.0 --build-dir dist        # apex and www
 bin/new-site blog.example.com --existing-zone example.com \
-  --config ../Blog/.devopsfoundry --module-ref v1.34.1 --build-dir dist          # a subdomain, no www
+  --config ../Blog/.devopsfoundry --module-ref v1.35.0 --build-dir dist          # a subdomain, no www
 bin/new-site example.com --existing-zone --config ../MySite/.devopsfoundry ...   # list the zones that fit; choose one
 ```
 
@@ -324,8 +324,11 @@ In apex mode, `www.<domain>` is also wired up and **301-redirects to the apex**.
 
 `new-app` scaffolds `.devopsfoundry/{main.tf,backend.tf,variables.tf,outputs.tf,app.tfvars,app.env}`
 into the app repo and runs the same two-phase DNS flow as `new-site`, then provisions
-the stack at **`desired_count = 0`** (no image yet). `deploy-app` then builds the
-Dockerfile, pushes to ECR, scales the service up, rolls it, and health-checks.
+the stack at **`desired_count = 0`** (no image yet). `deploy-app` then shows
+Terraform's plan and asks. On a yes it builds the Dockerfile, pushes to ECR, applies
+exactly that plan (which scales the service up), rolls it, and health-checks. If the
+state changed during the build, Terraform refuses the plan and nothing is applied:
+run `deploy-app` again to see a new one.
 
 **The `.devopsfoundry/` contract:**
 - `app.tfvars` — the editable surface: `domain_name`, `subdomain`, `cpu`/`memory`,
@@ -357,7 +360,7 @@ serving and `--enable-email` are refused in this mode, and `destroy-app` removes
 
 ```bash
 bin/new-app example.com --subdomain app --existing-zone example.com \
-  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.34.1
+  --config ../MyApp/.devopsfoundry --enable-db --shared-platform other-app-com --module-ref v1.35.0
 ```
 
 #### App-owned state
@@ -569,6 +572,10 @@ the generated `app.tfvars`; add them.
 The `bin/` scripts are non-interactive with `--yes` and authenticate via the ambient
 AWS profile/OIDC, so the flow lifts into GitHub Actions when ready — point the module
 `source` at a pinned `--module-ref` and run `new-app --resume --yes` / `deploy-app --yes`.
+
+`deploy-app --yes` asks nothing. It builds and pushes the image, then plans, prints the plan
+in the log and applies it. Without `--yes` and with nobody to answer, `deploy-app` prints the
+plan, changes nothing and exits 1.
 
 ### With AI agents
 

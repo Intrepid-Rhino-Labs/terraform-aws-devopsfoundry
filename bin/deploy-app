@@ -183,6 +183,18 @@ if [[ "$IMAGE_PIN" == sha ]]; then
 fi
 log "INFO" "Deployed app $SERVICE ($SHA)"
 
+# The rollout finished before these checks run, so a failed one leaves the new image live.
+fail_live() {
+  echo ""
+  warn "The rollout completed and git-$SHA IS live. Fix forward, or roll"
+  if [[ "$IMAGE_PIN" == sha ]]; then
+    warn "back with: bin/deploy-app --config $CONFIG --image git-<previous sha>"
+  else
+    warn "back by re-tagging a previous git-<sha> image as latest (or set IMAGE_PIN=sha)."
+  fi
+  die "$1"
+}
+
 # Verification. A health endpoint proves the process is listening and nothing more:
 # it stays green over an empty schema, a dead database credential, a frontend whose
 # every asset 404s, and an API whose routes do not match what the client calls. All
@@ -191,31 +203,27 @@ log "INFO" "Deployed app $SERVICE ($SHA)"
 if [[ -n "${VERIFY_SCRIPT:-}" ]]; then
   step "Verifying deployment ($VERIFY_SCRIPT)"
   [[ -f "$REPO_ROOT/$VERIFY_SCRIPT" ]] || die "VERIFY_SCRIPT not found: $REPO_ROOT/$VERIFY_SCRIPT"
-  if bash "$REPO_ROOT/$VERIFY_SCRIPT" "$SERVICE_URL"; then
-    pass "Verification passed"
-  else
-    echo ""
-    warn "The rollout completed and the new image IS live — this is not a failed deploy,"
-    warn "it is a deploy that succeeded and produced a broken app. Fix forward, or roll"
-    if [[ "$IMAGE_PIN" == sha ]]; then
-      warn "back with: bin/deploy-app --config $CONFIG --image git-<previous sha>"
-    else
-      warn "back by re-tagging a previous git-<sha> image as latest (or set IMAGE_PIN=sha)."
-    fi
-    die "Verification FAILED at $SERVICE_URL"
-  fi
+  bash "$REPO_ROOT/$VERIFY_SCRIPT" "$SERVICE_URL" || fail_live "Verification FAILED at $SERVICE_URL"
+  pass "Verification passed"
   df_wt_live "git-$SHA verified by $VERIFY_SCRIPT"
 else
+  # A new hostname can take a moment to resolve, so the health check gets three tries.
   step "Health check"
-  CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "${SERVICE_URL}${HEALTH_PATH}" || echo 000)
-  if [[ "$CODE" == "200" ]]; then
-    pass "Health: 200"
-    warn "Only $HEALTH_PATH was checked — that proves the process is listening, not that"
-    warn "the app works. Set VERIFY_SCRIPT in app.env to assert real behaviour."
-    df_wt_live "git-$SHA answers 200 at $HEALTH_PATH"
-  else
-    warn "Health returned $CODE at ${SERVICE_URL}${HEALTH_PATH} (DNS may still be propagating)"
-  fi
+  HEALTH_URL="${SERVICE_URL}${HEALTH_PATH}"
+  MATCHER="$(df_health_matcher "$CONFIG")"
+  for delay in ${DF_RETRY_DELAYS:-10 30} ""; do
+    CODE=$(curl -s -o /dev/null -w "%{http_code}" --max-time 10 "$HEALTH_URL") || CODE=000
+    if [[ "$CODE" == 200 ]] || df_matcher_accepts "$MATCHER" "$CODE"; then break; fi
+    ANSWER="answered $CODE, not $MATCHER"
+    [[ "$CODE" != 000 ]] || ANSWER="gave no answer (DNS may still be propagating)"
+    [[ -n "$delay" ]] || fail_live "Health check failed: $HEALTH_URL $ANSWER"
+    warn "$HEALTH_URL $ANSWER; trying again in ${delay}s"
+    sleep "$delay"
+  done
+  pass "Health: $CODE"
+  warn "Only $HEALTH_PATH was checked. That proves the process is listening, not that"
+  warn "the app works. Set VERIFY_SCRIPT in app.env to assert real behaviour."
+  df_wt_live "git-$SHA answers $CODE at $HEALTH_PATH"
 fi
 
 df_wt_wait_settled

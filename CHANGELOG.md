@@ -3,6 +3,14 @@
 All notable changes. Versions are git tags; pin modules with `?ref=<tag>`. v1.2.0 is the first public release;
 the earlier versions below were private and their tags are not in this repository.
 
+## v1.34.1
+
+- `deploy-app` fails when the health check fails. It used to warn, print "Deployed", exit 0 and close the Watchtower
+  window as succeeded, whatever `health_check_path` answered. Now it tries three times, then exits 1 and names the URL
+  and its answer. It accepts a 200 and whatever the app's `health_check_matcher` accepts, which it reads from the
+  Terraform state. The new image is still live when the check fails. An app that sets `VERIFY_SCRIPT` gets that script
+  instead of the health check, as before. No module changes, so upgrading plans no change.
+
 ## v1.34.0
 
 - `static-site`: `directory_index = true` serves each prerendered page at its own address: `/about` and `/about/`

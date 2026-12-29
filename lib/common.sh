@@ -418,6 +418,26 @@ df_await_pinned_rollout() {
   $settled || return 3
 }
 
+# The statuses an app's load balancer counts as healthy (health_check_matcher), read
+# from its target group in the state; 200 when that can't be read.
+# Usage: df_health_matcher <config>
+df_health_matcher() {
+  local m
+  m="$(df_tf_at "$1" show -json 2>/dev/null | jq -r 'first(.values.root_module | recurse(.child_modules[]?) | .resources[]?
+    | select(.address == "module.app.module.container_service.aws_lb_target_group.app")).values.health_check[0].matcher // empty' 2>/dev/null)" || m=""
+  echo "${m:-200}"
+}
+
+# Whether a load balancer matcher ("200", "200,302" or "200-399") accepts a status.
+# Usage: df_matcher_accepts <matcher> <status>
+df_matcher_accepts() {
+  local part
+  for part in ${1//,/ }; do
+    [[ "$2" -ge "${part%-*}" && "$2" -le "${part#*-}" ]] && return 0
+  done
+  return 1
+}
+
 # Writes the image an app's service runs to <config>/image.auto.tfvars, which
 # Terraform reads on every plan and apply in that folder, so a later apply keeps
 # the service on it. Usage: df_write_image_pin <config> <image>

@@ -60,7 +60,8 @@ THE WORKFLOW
 4. Deploy, after I approve:
      <DEVOPSFOUNDRY_DIR>/bin/deploy-app --config <THIS_REPO>/.devopsfoundry
    It checks the secrets, builds, pushes, applies, rolls the service, waits until it's stable, and runs
-   VERIFY_SCRIPT.
+   VERIFY_SCRIPT, or requests the health path when there is none. If that check fails, the deploy fails with the
+   new version live.
 5. Email: SES starts in the sandbox, where mail only reaches verified addresses. Check with
      <DEVOPSFOUNDRY_DIR>/bin/email-status --config <THIS_REPO>/.devopsfoundry
    and tell me what it reports. Requesting production access is my decision.
